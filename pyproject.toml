@@ -1,0 +1,78 @@
+[project]
+name = "selective-refusal-rl"
+version = "0.1.0"
+description = "Where does a selective security-refusal policy live after RL? GRPO vs SFT vs abliteration on a small open model."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Batchu Sai Pavan" }]
+requires-python = ">=3.12,<3.13"
+classifiers = [
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "accelerate>=1.10",
+    "datasets>=4.0",
+    "numpy>=2.0",
+    "peft>=0.17",
+    "pyyaml>=6.0",
+    "scikit-learn>=1.7",
+    "transformers>=4.56",
+    "trl>=0.23",
+]
+
+[dependency-groups]
+dev = ["pre-commit>=4.0", "pytest>=8.4", "ruff>=0.13"]
+# torch build: cu128 by default (local GPU); CI swaps in cpu with --no-default-groups.
+# Same minor version in both, so CI tests the torch the experiments run on.
+cpu = ["torch>=2.11,<2.12"]
+cu128 = ["torch>=2.11,<2.12"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/selective_refusal"]
+
+[tool.uv]
+# Supported platform is Linux x86_64 only (local and CI), so the lock covers nothing else.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+default-groups = ["dev", "cu128"]
+# Also bounds the plain-PyPI torch fallback (no group selected, e.g. `pip install .`).
+constraint-dependencies = ["torch>=2.11,<2.12"]
+conflicts = [[{ group = "cpu" }, { group = "cu128" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cu128", group = "cu128" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "ANN", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

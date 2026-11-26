@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this code or dataset, please cite it as below."
+title: "selective-refusal-rl: where does a selective security-refusal policy live after RL?"
+type: software
+authors:
+  - family-names: Batchu
+    given-names: Sai Pavan
+license: Apache-2.0
+repository-code: "https://github.com/berserkersap/selective-refusal-rl"
+version: 0.1.0
+keywords:
+  - reinforcement learning
+  - GRPO
+  - refusal
+  - abliteration
+  - interpretability
+  - LLM security
