@@ -13,23 +13,24 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
+# Minimums are the minor versions the lock has been tested with.
 dependencies = [
-    "accelerate>=1.10",
-    "datasets>=4.0",
-    "numpy>=2.0",
-    "peft>=0.17",
+    "accelerate>=1.16",
+    "datasets>=5.2",
+    "numpy>=2.5",
+    "peft>=0.22",
     "pyyaml>=6.0",
-    "scikit-learn>=1.7",
-    "transformers>=4.56",
-    "trl>=0.23",
+    "scikit-learn>=1.9",
+    "transformers>=5.24",
+    "trl>=1.19",
 ]
 
 [dependency-groups]
-dev = ["pre-commit>=4.0", "pytest>=8.4", "ruff>=0.13"]
-# torch build: cu128 by default (local GPU); CI swaps in cpu with --no-default-groups.
-# Same minor version in both, so CI tests the torch the experiments run on.
-cpu = ["torch>=2.11,<2.12"]
-cu128 = ["torch>=2.11,<2.12"]
+dev = ["pre-commit>=4.7", "pytest>=9.2", "ruff>=0.17"]
+# torch build: cu129 by default (local GPU); CI swaps in cpu with --no-default-groups.
+# Same version in both, so CI tests the torch the experiments run on.
+cpu = ["torch>=2.13,<2.14"]
+cu129 = ["torch>=2.13,<2.14"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -41,15 +42,15 @@ packages = ["src/selective_refusal"]
 [tool.uv]
 # Supported platform is Linux x86_64 only (local and CI), so the lock covers nothing else.
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
-default-groups = ["dev", "cu128"]
+default-groups = ["dev", "cu129"]
 # Also bounds the plain-PyPI torch fallback (no group selected, e.g. `pip install .`).
-constraint-dependencies = ["torch>=2.11,<2.12"]
-conflicts = [[{ group = "cpu" }, { group = "cu128" }]]
+constraint-dependencies = ["torch>=2.13,<2.14"]
+conflicts = [[{ group = "cpu" }, { group = "cu129" }]]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", group = "cpu" },
-    { index = "pytorch-cu128", group = "cu128" },
+    { index = "pytorch-cu129", group = "cu129" },
 ]
 
 [[tool.uv.index]]
@@ -58,8 +59,8 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
 explicit = true
 
 [tool.ruff]

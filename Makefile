@@ -1,12 +1,12 @@
 .PHONY: setup hooks lint test
 
-# Local GPU env (cu128 is a default group). CI installs the cpu group instead.
+# Local GPU env (cu129 is a default group). CI installs the cpu group instead.
 setup:
 	uv sync --locked
 
 # Needs network to github.com for hook repos; run from your own terminal.
 hooks:
-	uv run pre-commit install --hook-type pre-commit --hook-type commit-msg
+	uv run pre-commit install --hook-type pre-commit
 
 lint:
 	uv run ruff check .

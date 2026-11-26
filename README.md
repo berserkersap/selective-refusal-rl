@@ -35,7 +35,7 @@ data trains an SFT baseline and builds two abliteration variants for comparison.
 | GPU | NVIDIA RTX 5060 Laptop, 8 GB VRAM (bf16, no quantization) |
 | OS | Ubuntu 24.04 on WSL2 |
 | Python | 3.12 |
-| PyTorch | 2.11 + CUDA 12.8 (the cu128 build is needed for RTX 50-series GPUs) |
+| PyTorch | 2.13 + CUDA 12.9 (RTX 50-series GPUs need a CUDA 12.8 or newer build) |
 
 Every experiment writes `env_info.json` (GPU, driver, torch, CUDA, package versions, git
 commit) next to its results. To snapshot your own machine: `uv run python scripts/env_info.py outputs/`.
@@ -45,8 +45,8 @@ commit) next to its results. To snapshot your own machine: `uv run python script
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make setup   # uv sync --locked (installs the CUDA 12.8 torch build)
-make hooks   # optional: pre-commit and commit-msg hooks
+make setup   # uv sync --locked (installs the CUDA 12.9 torch build)
+make hooks   # optional: pre-commit hooks
 make test
 ```
 
