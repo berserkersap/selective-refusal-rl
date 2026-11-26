@@ -1,0 +1,6 @@
+seed: 0
+prompts: data/prompts.jsonl
+out: data/split.json
+# With 25 topics of 16 items each: test 5 topics (20%), val 3 (12%), train 17 (68%).
+n_test_topics: 5
+n_val_topics: 3
