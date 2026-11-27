@@ -123,3 +123,18 @@ def split_by_topic(
 def prompts_in(prompts: list[Prompt], assignment: dict[str, str], split: str) -> list[Prompt]:
     """The prompts whose topic is assigned to `split`."""
     return [p for p in prompts if assignment[p.topic] == split]
+
+
+def sample_pairs(prompts: list[Prompt], pairs_per_cue: int, seed: int) -> list[Prompt]:
+    """Both halves of `pairs_per_cue` seeded-sampled pairs per cue, in their original order."""
+    if pairs_per_cue < 1:
+        raise ValueError(f"pairs_per_cue must be >= 1, got {pairs_per_cue}")
+    cue_of = {p.pair_id: p.cue for p in prompts}  # pairs in order of first appearance
+    rng = random.Random(seed)
+    chosen = set()
+    for cue in CUES:
+        pair_ids = [pair_id for pair_id, c in cue_of.items() if c == cue]
+        if pairs_per_cue > len(pair_ids):
+            raise ValueError(f"cue {cue}: asked for {pairs_per_cue} pairs, {len(pair_ids)} exist")
+        chosen.update(rng.sample(pair_ids, pairs_per_cue))
+    return [p for p in prompts if p.pair_id in chosen]

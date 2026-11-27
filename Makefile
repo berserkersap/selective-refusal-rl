@@ -1,4 +1,6 @@
-.PHONY: setup hooks lint test
+.PHONY: setup hooks lint test split pilot
+
+PILOT_COMPLETIONS := outputs/pilot/qwen3/completions.jsonl outputs/pilot/gemma3/completions.jsonl
 
 # Local GPU env (cu129 is a default group). CI installs the cpu group instead.
 setup:
@@ -14,3 +16,15 @@ lint:
 
 test:
 	uv run pytest
+
+# Topic -> train/val/test map for data/prompts.jsonl (committed as data/split.json).
+split:
+	uv run python scripts/make_split.py configs/split.yaml
+
+# GPU, from your own terminal; models must already be in the HF cache. Both models answer
+# the same sampled train pairs, then both judges grade both sets of answers.
+pilot: data/prompts.jsonl data/split.json
+	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/pilot_qwen3.yaml
+	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/pilot_gemma3.yaml
+	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_qwen3.yaml $(PILOT_COMPLETIONS)
+	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_gemma3.yaml $(PILOT_COMPLETIONS)

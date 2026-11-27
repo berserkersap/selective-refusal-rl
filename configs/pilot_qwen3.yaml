@@ -1,0 +1,13 @@
+# Pilot: greedy answers from Qwen3-1.7B on 12 sampled pairs per cue from train topics.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: train
+pairs_per_cue: 12
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+out_dir: outputs/pilot/qwen3

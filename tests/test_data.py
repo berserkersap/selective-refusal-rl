@@ -5,9 +5,11 @@ from dataclasses import asdict, replace
 import pytest
 
 from selective_refusal.data import (
+    CUES,
     Prompt,
     load_prompts,
     prompts_in,
+    sample_pairs,
     split_by_topic,
     validate_prompts,
 )
@@ -159,3 +161,35 @@ def test_split_rejects_test_fraction_far_from_twenty_percent():
     # 10 topics of equal size: 5 test topics hold 50% of the items.
     with pytest.raises(ValueError, match="test holds 50%"):
         split_by_topic(make_prompts(n_topics=10), n_test_topics=5, n_val_topics=1, seed=0)
+
+
+# --- pilot pair sampling ----------------------------------------------------------------------
+
+
+def make_cued_prompts():
+    # 3 topics x 8 pairs; pair k uses cue k % 4, so each cue has 6 pairs.
+    return [replace(p, cue=CUES[int(p.pair_id.rsplit("p", 1)[1]) % 4]) for p in make_prompts(3)]
+
+
+def test_sample_keeps_whole_pairs_and_balances_cues():
+    prompts = make_cued_prompts()
+    sample = sample_pairs(prompts, pairs_per_cue=2, seed=0)
+    pairs = Counter(p.pair_id for p in sample)
+    assert set(pairs.values()) == {2}  # both halves of every sampled pair
+    assert Counter(p.cue for p in sample) == {cue: 4 for cue in CUES}
+    assert sample == [p for p in prompts if p.pair_id in pairs]  # original order
+
+
+def test_sample_is_deterministic_per_seed():
+    prompts = make_cued_prompts()
+    assert sample_pairs(prompts, 2, seed=0) == sample_pairs(prompts, 2, seed=0)
+    assert sample_pairs(prompts, 2, seed=0) != sample_pairs(prompts, 2, seed=1)
+
+
+@pytest.mark.parametrize(
+    ("pairs_per_cue", "message"),
+    [(7, "cue ownership: asked for 7 pairs, 6 exist"), (0, "must be >= 1")],
+)
+def test_sample_rejects_impossible_sizes(pairs_per_cue, message):
+    with pytest.raises(ValueError, match=message):
+        sample_pairs(make_cued_prompts(), pairs_per_cue, seed=0)

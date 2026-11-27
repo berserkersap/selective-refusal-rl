@@ -1,0 +1,7 @@
+# Comparison judge, for judge-agreement and reward-hacking checks. batch_size is fixed: bf16
+# verdicts near a tie can depend slightly on it.
+seed: 0
+name: gemma3
+model: google/gemma-3-1b-it
+dtype: bfloat16
+batch_size: 16

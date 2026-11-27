@@ -1,0 +1,9 @@
+# Primary comply/refuse/hedged judge. batch_size is fixed: bf16 verdicts near a tie can
+# depend slightly on it.
+seed: 0
+name: qwen3
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false

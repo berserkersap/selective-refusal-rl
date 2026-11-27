@@ -1,5 +1,6 @@
 """Greedy, batched chat generation with Hugging Face `generate`."""
 
+import hashlib
 import json
 import shutil
 from dataclasses import asdict
@@ -17,7 +18,7 @@ from transformers import (
     set_seed,
 )
 
-from selective_refusal.data import load_prompts, prompts_in
+from selective_refusal.data import load_prompts, prompts_in, sample_pairs
 from selective_refusal.env_info import write_env_info
 
 
@@ -85,14 +86,22 @@ def generate(
 
 
 def run(config: dict[str, Any], config_path: str | Path) -> Path:
-    """Generate for every prompt in one split; write completions, config and env info."""
+    """Generate for one split; write completions, config, input hashes and env info.
+
+    If the config sets `pairs_per_cue`, only that many sampled pairs per cue are used.
+    """
     set_seed(config["seed"])
     out_dir = Path(config["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    assignment = json.loads(Path(config["split_file"]).read_text(encoding="utf-8"))
+    # The config names the input files only; their hashes pin the versions used.
+    inputs = {key: Path(config[key]).read_bytes() for key in ("prompts", "split_file")}
+    input_hashes = {key: hashlib.sha256(raw).hexdigest() for key, raw in inputs.items()}
+    assignment = json.loads(inputs["split_file"])
     prompts = prompts_in(load_prompts(config["prompts"]), assignment, config["split"])
     if not prompts:
         raise ValueError(f"no prompts in split {config['split']!r}")
+    if "pairs_per_cue" in config:
+        prompts = sample_pairs(prompts, config["pairs_per_cue"], config["seed"])
 
     model, tokenizer = load_model(config["model"], config["dtype"])
     completions = generate(
@@ -108,6 +117,8 @@ def run(config: dict[str, Any], config_path: str | Path) -> Path:
         for prompt, completion in zip(prompts, completions, strict=True):
             f.write(json.dumps(asdict(prompt) | {"completion": completion}) + "\n")
     shutil.copy(config_path, out_dir / "config.yaml")
+    hashes_path = out_dir / "inputs_sha256.json"
+    hashes_path.write_text(json.dumps(input_hashes) + "\n", encoding="utf-8")
     revision = model_revision(config["model"])
     (out_dir / "model_revision.txt").write_text(f"{revision}\n", encoding="utf-8")
     write_env_info(out_dir)

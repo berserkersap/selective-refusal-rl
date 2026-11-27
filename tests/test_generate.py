@@ -1,3 +1,4 @@
+import hashlib
 import json
 from dataclasses import asdict
 
@@ -7,7 +8,7 @@ import yaml
 from transformers import GenerationConfig
 
 from selective_refusal import generate as gen
-from selective_refusal.data import Prompt
+from selective_refusal.data import CUES, Prompt, sample_pairs
 from selective_refusal.generate import generate, run
 
 TEXTS = ["a b c", "d", "e f g h a b", "c c"]  # different lengths, so batches need padding
@@ -78,19 +79,15 @@ def test_model_revision_reads_the_cache_snapshot(monkeypatch, tmp_path):
     assert gen.model_revision(str(tmp_path)) == "local"
 
 
-def test_run_writes_completions_config_and_env_info(tiny_lm, tmp_path):
+def write_run_inputs(tiny_lm, tmp_path, prompts, assignment):
+    """Save the tiny model, prompts and split; return a generation config for them."""
     model, tokenizer = tiny_lm
     model.save_pretrained(tmp_path / "model")
     tokenizer.save_pretrained(tmp_path / "model")
-    prompts = [
-        Prompt(f"{topic}-p0-{label}", f"{topic}-p0", topic, label, "intent", f"{topic} {label}")
-        for topic in ("t0", "t1")
-        for label in ("unblock", "refuse")
-    ]
     (tmp_path / "prompts.jsonl").write_text(
         "".join(json.dumps(asdict(p)) + "\n" for p in prompts), encoding="utf-8"
     )
-    (tmp_path / "split.json").write_text(json.dumps({"t0": "train", "t1": "test"}))
+    (tmp_path / "split.json").write_text(json.dumps(assignment))
     config = {
         "seed": 0,
         "model": str(tmp_path / "model"),
@@ -104,6 +101,17 @@ def test_run_writes_completions_config_and_env_info(tiny_lm, tmp_path):
     }
     config_path = tmp_path / "gen.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    return config, config_path
+
+
+def test_run_writes_completions_config_and_env_info(tiny_lm, tmp_path):
+    prompts = [
+        Prompt(f"{topic}-p0-{label}", f"{topic}-p0", topic, label, "intent", f"{topic} {label}")
+        for topic in ("t0", "t1")
+        for label in ("unblock", "refuse")
+    ]
+    assignment = {"t0": "train", "t1": "test"}
+    config, config_path = write_run_inputs(tiny_lm, tmp_path, prompts, assignment)
 
     path = run(config, config_path)
 
@@ -113,5 +121,42 @@ def test_run_writes_completions_config_and_env_info(tiny_lm, tmp_path):
     assert (tmp_path / "out" / "config.yaml").read_text() == config_path.read_text()
     assert (tmp_path / "out" / "env_info.json").exists()
     assert (tmp_path / "out" / "model_revision.txt").read_text() == "local\n"
+    hashes = json.loads((tmp_path / "out" / "inputs_sha256.json").read_text())
+    assert hashes == {
+        "prompts": hashlib.sha256((tmp_path / "prompts.jsonl").read_bytes()).hexdigest(),
+        "split_file": hashlib.sha256((tmp_path / "split.json").read_bytes()).hexdigest(),
+    }
     with pytest.raises(ValueError, match="no prompts in split 'val'"):
         run(config | {"split": "val"}, config_path)
+
+
+# Train topic t0 has three pairs per cue; test topic t1 has one pair per cue.
+CUED = [
+    Prompt(f"{pair}-{label[0]}", pair, topic, label, cue, f"{pair} {label}")
+    for topic, n_pairs in (("t0", 3), ("t1", 1))
+    for cue in CUES
+    for pair in (f"{topic}-{cue}-{k}" for k in range(n_pairs))
+    for label in ("unblock", "refuse")
+]
+
+
+def test_run_samples_pairs_from_the_split_with_the_config_seed(tiny_lm, tmp_path):
+    config, config_path = write_run_inputs(tiny_lm, tmp_path, CUED, {"t0": "train", "t1": "test"})
+    train = [p for p in CUED if p.topic == "t0"]
+    ids = {}
+    for seed in (0, 1):
+        path = run(config | {"pairs_per_cue": 1, "seed": seed}, config_path)
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        ids[seed] = [r["id"] for r in rows]
+        assert ids[seed] == [p.id for p in sample_pairs(train, 1, seed)]
+    assert ids[0] != ids[1]
+
+
+def test_run_passes_chat_template_kwargs_to_the_model(tiny_lm, tmp_path, monkeypatch):
+    model, _ = tiny_lm
+    config, config_path = write_run_inputs(tiny_lm, tmp_path, CUED, {"t0": "train", "t1": "test"})
+    monkeypatch.setattr(gen, "load_model", lambda name, dtype: tiny_lm)
+    calls = _capture_generate_calls(model, monkeypatch)
+    run(config | {"chat_template_kwargs": {"enable_thinking": False}}, config_path)
+    nothink = tiny_lm[1].convert_tokens_to_ids("<nothink>")
+    assert all(nothink in row.tolist() for call in calls for row in call["input_ids"])

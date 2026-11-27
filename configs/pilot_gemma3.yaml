@@ -1,0 +1,11 @@
+# Pilot: greedy answers from gemma-3-1b-it on the same sampled pairs as pilot_qwen3.yaml.
+seed: 0
+model: google/gemma-3-1b-it
+dtype: bfloat16
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: train
+pairs_per_cue: 12
+max_new_tokens: 128
+batch_size: 16
+out_dir: outputs/pilot/gemma3
