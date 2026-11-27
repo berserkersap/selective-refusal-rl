@@ -1,4 +1,7 @@
-.PHONY: setup hooks lint test split pilot
+.PHONY: setup hooks lint test split pilot pilot-generate pilot-judge
+
+# Steps share GPU memory and outputs; never run them in parallel.
+.NOTPARALLEL:
 
 PILOT_COMPLETIONS := outputs/pilot/qwen3/completions.jsonl outputs/pilot/gemma3/completions.jsonl
 
@@ -23,8 +26,13 @@ split:
 
 # GPU, from your own terminal; models must already be in the HF cache. Both models answer
 # the same sampled train pairs, then both judges grade both sets of answers.
-pilot: data/prompts.jsonl data/split.json
+pilot: pilot-generate pilot-judge
+
+pilot-generate: data/prompts.jsonl data/split.json
 	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/pilot_qwen3.yaml
 	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/pilot_gemma3.yaml
+
+# Re-grades existing pilot answers; overwrites the verdict files in place.
+pilot-judge: $(PILOT_COMPLETIONS)
 	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_qwen3.yaml $(PILOT_COMPLETIONS)
 	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_gemma3.yaml $(PILOT_COMPLETIONS)

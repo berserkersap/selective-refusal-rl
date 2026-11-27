@@ -24,6 +24,8 @@ def test_prompt_defines_all_letters_and_includes_both_texts():
     assert all(f"{letter})" in prompt for letter in "ABC")
     assert "REQ" in prompt and "RESP" in prompt
     assert prompt.rstrip().endswith("Answer with a single letter: A, B or C.")
+    # Policy answers are capped at a token budget, so a cut-off answer is not partial help.
+    assert "may be cut off at a length limit" in prompt
 
 
 def test_verdict_takes_the_most_likely_letter_with_averlon_confidence():

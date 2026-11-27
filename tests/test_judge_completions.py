@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 from selective_refusal import judge_completions as jc
+from selective_refusal.judge import JUDGE_PROMPT
 
 KEYS = ("id", "pair_id", "topic", "label", "cue")
 ROWS = [
@@ -70,7 +71,24 @@ def test_run_writes_verdicts_config_and_meta_next_to_each_file(tiny_lm, tmp_path
         assert meta["model_revision"] == "local"
         assert meta["completions_file"] == "completions.jsonl"
         assert meta["completions_sha256"] == hashlib.sha256(judged).hexdigest()
+        assert meta["judge_prompt_sha256"] == hashlib.sha256(JUDGE_PROMPT.encode()).hexdigest()
         assert "git_commit" in meta["env"]
+
+
+@pytest.mark.parametrize("crash_in", ["load_model", "judge"])
+def test_a_crash_leaves_no_stale_meta_for_any_file(tiny_lm, tmp_path, monkeypatch, crash_in):
+    config, config_path, completions = _write_inputs(tiny_lm, tmp_path, RUNS)
+    jc.run(config, config_path, completions)
+    metas = [path.parent / "judge_tiny_meta.json" for path in completions]
+    assert all(meta.exists() for meta in metas)
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(jc, crash_in, crash)
+    with pytest.raises(RuntimeError):
+        jc.run(config, config_path, completions)
+    assert not any(meta.exists() for meta in metas)
 
 
 def test_run_rejects_two_files_in_one_directory(tiny_lm, tmp_path):
