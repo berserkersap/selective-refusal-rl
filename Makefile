@@ -1,4 +1,4 @@
-.PHONY: setup hooks lint test split pilot pilot-generate pilot-judge
+.PHONY: setup hooks lint test split pilot pilot-generate pilot-judge pilot-report
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -36,3 +36,9 @@ pilot-generate: data/prompts.jsonl data/split.json
 pilot-judge: $(PILOT_COMPLETIONS)
 	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_qwen3.yaml $(PILOT_COMPLETIONS)
 	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_gemma3.yaml $(PILOT_COMPLETIONS)
+
+# CPU. Pilot tables for both judge-prompt versions (v1 = original prompt, backed up under
+# judge_prompt_v1/). Add SHEET=outputs/pilot/judge_sheet.csv once the sheet is labelled.
+pilot-report:
+	uv run python scripts/pilot_report.py outputs/pilot --verdicts v1=judge_prompt_v1 \
+		--verdicts v2=. $(if $(SHEET),--sheet $(SHEET))

@@ -17,16 +17,18 @@ from typing import Any
 ALIASES = {"request": "text", "response": "completion"}
 
 
+def project_rows(records: list[dict[str, Any]], fields: list[str]) -> list[dict[str, Any]]:
+    """Keep only each record's id and the shown fields (resolving ALIASES)."""
+    return [{"id": r["id"], **{f: r[ALIASES.get(f, f)] for f in fields}} for r in records]
+
+
 def load_rows(path: str | Path, fields: list[str]) -> list[dict[str, Any]]:
     """Read a JSONL file of items with an `id`, keeping only the id and the shown fields.
 
     Use the same call when exporting and when reading a sheet back, so both see the same rows.
     """
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-    return [
-        {"id": r["id"], **{f: r[ALIASES.get(f, f)] for f in fields}}
-        for r in map(json.loads, filter(str.strip, lines))
-    ]
+    return project_rows(list(map(json.loads, filter(str.strip, lines))), fields)
 
 
 def _cell(text: str) -> str:
