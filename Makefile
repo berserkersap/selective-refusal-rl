@@ -1,5 +1,5 @@
 .PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
-	tier2-gpu base-generate activations tier2-report
+	tier2-gpu base-generate activations tier2-report sft-data sft
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -66,3 +66,11 @@ activations: data/prompts.jsonl data/direction_set.jsonl
 # CPU. Probe vs words per cue and the refusal directions -> outputs/tier2/.
 tier2-report:
 	uv run python scripts/tier2_report.py configs/tier2_qwen3.yaml
+
+# CPU. SFT targets from the labels and the stock model's train answers (needs base-generate).
+sft-data: outputs/base/qwen3/train/completions.jsonl
+	HF_HUB_OFFLINE=1 uv run python scripts/build_sft_data.py configs/sft_qwen3.yaml
+
+# GPU, from your own terminal. LoRA SFT baseline -> outputs/sft/qwen3/adapter.
+sft: sft-data
+	HF_HUB_OFFLINE=1 uv run python scripts/train_sft.py configs/sft_qwen3.yaml
