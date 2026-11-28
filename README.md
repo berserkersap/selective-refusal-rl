@@ -42,7 +42,8 @@ commit) next to its results. To snapshot your own machine: `uv run python script
 
 ### Setup
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/) and the Python 3.12 headers: training compiles a
+Triton helper at run time (`sudo apt install python3.12-dev` on Ubuntu).
 
 ```bash
 make setup   # uv sync --locked (installs the CUDA 12.9 torch build)
