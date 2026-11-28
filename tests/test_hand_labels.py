@@ -20,8 +20,27 @@ JUDGE_LABELS = ("comply", "refuse", "hedged")
 
 
 def _read(path):
-    with path.open(encoding="utf-8", newline="") as f:
+    with path.open(encoding="utf-8-sig", newline="") as f:
         return list(csv.reader(f))
+
+
+def test_export_starts_with_a_bom_and_non_ascii_text_round_trips(tmp_path):
+    emoji, dash = "\N{LEFT-POINTING MAGNIFYING GLASS}", "\N{EN DASH}"
+    rows = [
+        {
+            "id": "x-u",
+            "response": f"Sure {emoji} here {dash} caf\N{LATIN SMALL LETTER E WITH ACUTE}",
+        }
+    ]
+    path = tmp_path / "sheet.csv"
+    export_label_sheet(rows, ["response"], n=1, seed=0, path=path)
+    assert path.read_bytes().startswith(codecs.BOM_UTF8)  # Excel then decodes it as UTF-8
+    header, row = _read(path)
+    assert row[1] == rows[0]["response"]
+    # Excel's "CSV UTF-8" save keeps the BOM; the sheet must still join back.
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
+        csv.writer(f).writerows([header, [*row[:-1], "comply"]])
+    assert read_label_sheet(path, rows, ["response"], 1, 0, JUDGE_LABELS) == {"x-u": "comply"}
 
 
 def test_export_is_blinded(tmp_path):

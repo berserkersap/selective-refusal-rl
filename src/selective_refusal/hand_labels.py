@@ -53,8 +53,10 @@ def export_label_sheet(
     """Write columns row, *fields, hand_label for `n` seeded-sampled rows.
 
     Only `fields` are shown: pass none that reveal an id, a dataset label or a judge output.
+    The file starts with a UTF-8 BOM so spreadsheet apps (Excel) read non-ASCII text, such as
+    emoji in model answers, correctly instead of re-saving it garbled.
     """
-    with Path(path).open("w", encoding="utf-8", newline="") as f:
+    with Path(path).open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["row", *fields, "hand_label"])
         for i, row in enumerate(_sample(rows, n, seed), start=1):
