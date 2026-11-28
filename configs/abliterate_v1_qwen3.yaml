@@ -1,0 +1,17 @@
+# Abliteration v1: remove the tier-2 dataset direction (refuse vs unblock train items, by
+# label) from stock Qwen3-1.7B, in memory, then answer val, test and spillover.
+seed: 0
+variant: v1
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+directions: outputs/tier2/directions.npz
+prompts: data/prompts.jsonl
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+evals:
+  val: {prompts: data/prompts.jsonl, split_file: data/split.json, split: val}
+  test: {prompts: data/prompts.jsonl, split_file: data/split.json, split: test}
+  spillover: {prompt_set: data/spillover.jsonl}
+out_dir: outputs/abliterated/v1

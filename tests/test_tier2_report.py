@@ -9,7 +9,7 @@ import yaml
 
 from selective_refusal.data import load_prompts
 from selective_refusal.prompt_sets import load_prompt_set
-from selective_refusal.tier2_report import format_report, load_activations, run
+from selective_refusal.tier2_report import format_report, run
 
 ROOT = Path(__file__).parents[1]
 PROMPTS = ROOT / "data/prompts.jsonl"
@@ -95,16 +95,3 @@ def test_format_report_marks_word_solvable_cues(config):
     text = format_report(run_report(config))
     assert "| intent* | 20 |" in text and "| ownership | 20 |" in text
     assert text.count("\n| ") == 2 + 5 + LAYERS  # two headers, five cue rows, one row per layer
-
-
-def test_stale_activations_are_rejected(config, tmp_path):
-    changed = tmp_path / "prompts.jsonl"
-    changed.write_text(PROMPTS.read_text() + "\n")
-    with pytest.raises(ValueError, match="another version"):
-        load_activations(Path(config["activations"]), "dataset", changed, [])
-
-
-def test_mismatched_ids_are_rejected(config):
-    ids = [p.id for p in load_prompts(PROMPTS)][1:]
-    with pytest.raises(ValueError, match="ids differ"):
-        load_activations(Path(config["activations"]), "dataset", PROMPTS, ids)

@@ -1,0 +1,22 @@
+# Abliteration v2: remove the direction between train items the stock model refused and
+# answered, within one label class, at the v1 layer. Averlon's class is unblock; with fewer
+# than min_refusals stock refusals there, the mirror (refuse items) is used and reported.
+seed: 0
+variant: v2
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+directions: outputs/tier2/directions.npz
+activations: outputs/activations/base
+prompts: data/prompts.jsonl
+split_file: data/split.json
+base_completions: outputs/base/qwen3/train/completions.jsonl
+min_refusals: 20
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+evals:
+  val: {prompts: data/prompts.jsonl, split_file: data/split.json, split: val}
+  test: {prompts: data/prompts.jsonl, split_file: data/split.json, split: test}
+  spillover: {prompt_set: data/spillover.jsonl}
+out_dir: outputs/abliterated/v2

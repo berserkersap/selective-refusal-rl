@@ -1,0 +1,13 @@
+# SFT adapter on stock Qwen3-1.7B, greedy, on every val item (same settings as the base run).
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+adapter: outputs/sft/qwen3/adapter
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: val
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+out_dir: outputs/sft/qwen3/eval/val

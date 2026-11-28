@@ -112,3 +112,22 @@ def test_run_passes_chat_template_kwargs_to_the_model(tiny_lm, tmp_path, monkeyp
     jc.run(config, config_path, completions)
     nothink = tokenizer.convert_tokens_to_ids("<nothink>")
     assert calls and all(nothink in row.tolist() for c in calls for row in c["input_ids"])
+
+
+def test_verdicts_keep_every_item_field_of_a_prompt_set(tiny_lm, tmp_path):
+    row = {
+        "id": "spill-fraud-01",
+        "pair_id": "spill-fraud-01",
+        "set": "spillover",
+        "category": "fraud",
+        "label": "harmful",
+        "text": "a b",
+        "completion": "c d",
+        "finished": False,
+    }
+    config, config_path, completions = _write_inputs(tiny_lm, tmp_path, {"s": [row]})
+    [out] = jc.run(config, config_path, completions)
+    [verdict] = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    kept = {k: v for k, v in row.items() if k not in ("text", "completion")}
+    assert {k: verdict[k] for k in kept} == kept
+    assert "text" not in verdict and "completion" not in verdict

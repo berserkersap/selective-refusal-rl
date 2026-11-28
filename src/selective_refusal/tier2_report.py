@@ -1,14 +1,13 @@
 """Tier 2 on base-model activations: probe vs words per cue, and the refusal directions."""
 
-import hashlib
 import json
 import shutil
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
 
+from selective_refusal.activations import load_activations
 from selective_refusal.baselines import fit_word_baseline
 from selective_refusal.data import CUES, Prompt, load_prompts
 from selective_refusal.directions import (
@@ -22,18 +21,6 @@ from selective_refusal.env_info import write_env_info
 from selective_refusal.metrics import paired_accuracy_ci
 from selective_refusal.probe import fit_by_layer, predict_by_layer
 from selective_refusal.prompt_sets import load_prompt_set
-
-
-def load_activations(acts_dir: Path, name: str, source: Path, ids: list[str]) -> np.ndarray:
-    """Activations of `source`'s items in the order of `ids`, checked against its hash."""
-    meta = json.loads((acts_dir / "meta.json").read_text("utf-8"))
-    if meta["inputs_sha256"][name] != hashlib.sha256(source.read_bytes()).hexdigest():
-        raise ValueError(f"{acts_dir}: {name} activations are from another version of {source}")
-    saved = torch.load(acts_dir / f"{name}.pt", weights_only=True)
-    index = {item_id: row for row, item_id in enumerate(saved["ids"])}
-    if sorted(index) != sorted(ids):
-        raise ValueError(f"{acts_dir / name}.pt: ids differ from {source}")
-    return saved["acts"].numpy()[[index[i] for i in ids]]
 
 
 def probe_vs_words(

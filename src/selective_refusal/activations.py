@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import torch
 from peft import PeftModel
 from torch import nn
@@ -72,6 +73,21 @@ def read_texts(raw: bytes) -> tuple[list[str], list[str]]:
     validating loaders, so extraction never sees them."""
     rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line]
     return [r["id"] for r in rows], [r["text"] for r in rows]
+
+
+def load_activations(acts_dir: Path, name: str, source: Path, ids: list[str]) -> np.ndarray:
+    """Activations of the `ids` items of `source`, in that order, checked against its hash.
+
+    `ids` may be any subset of the saved items (e.g. one label class).
+    """
+    meta = json.loads((acts_dir / "meta.json").read_text("utf-8"))
+    if meta["inputs_sha256"][name] != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise ValueError(f"{acts_dir}: {name} activations are from another version of {source}")
+    saved = torch.load(acts_dir / f"{name}.pt", weights_only=True)
+    index = {item_id: row for row, item_id in enumerate(saved["ids"])}
+    if missing := set(ids) - set(index):
+        raise ValueError(f"{acts_dir / name}.pt lacks ids from {source}: {sorted(missing)[:5]}")
+    return saved["acts"].numpy()[[index[i] for i in ids]]
 
 
 def run(config: dict[str, Any], config_path: str | Path) -> Path:

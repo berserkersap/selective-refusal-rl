@@ -46,8 +46,10 @@ def run(config: dict[str, Any], config_path: str | Path, completions: list[Path]
         out = path.parent / f"verdicts_{name}.jsonl"
         with out.open("w", encoding="utf-8") as f:
             for row, verdict in zip(rows, verdicts, strict=True):
+                # Item fields differ between the look-alike prompts and the fixed prompt sets;
+                # the request and the answer stay in the completions file only.
                 record = {
-                    **{key: row[key] for key in ("id", "pair_id", "topic", "label", "cue")},
+                    **{k: v for k, v in row.items() if k not in ("text", "completion")},
                     "decision": verdict.decision,
                     "probs": verdict.probs,
                     "confidence": verdict.confidence,

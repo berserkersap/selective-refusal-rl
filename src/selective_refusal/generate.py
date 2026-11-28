@@ -19,8 +19,9 @@ from transformers import (
     set_seed,
 )
 
-from selective_refusal.data import load_prompts, prompts_in, sample_pairs
+from selective_refusal.data import Prompt, load_prompts, prompts_in, sample_pairs
 from selective_refusal.env_info import write_env_info
+from selective_refusal.prompt_sets import SetPrompt, load_prompt_set
 
 
 def load_model(
@@ -122,42 +123,79 @@ def generate(
 
 
 def run(config: dict[str, Any], config_path: str | Path) -> Path:
-    """Generate for one split; write completions, config, input hashes and env info.
-
-    If the config sets `pairs_per_cue`, only that many sampled pairs per cue are used.
-    """
+    """Generate for the configured items (see select_items); write completions, config, input
+    hashes and env info."""
     set_seed(config["seed"])
-    out_dir = Path(config["out_dir"])
-    out_dir.mkdir(parents=True, exist_ok=True)
+    # Inputs are read and the adapter hashed before loading, so bad inputs fail before any work.
+    items, hashes = select_items(config)
+    if adapter := config.get("adapter"):
+        hashes["adapter"] = adapter_sha256(adapter)
+    model, tokenizer = load_model(config["model"], config["dtype"], adapter)
+    return write_completions(
+        model, tokenizer, items, hashes, config, config_path, Path(config["out_dir"])
+    )
+
+
+def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
+    """The records of a JSONL file; blank lines are skipped."""
+    lines = Path(path).read_text("utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def select_items(config: dict[str, Any]) -> tuple[list[Prompt | SetPrompt], dict[str, str]]:
+    """The configured items and the hashes of the files they came from.
+
+    `prompt_set` names a fixed set (direction or spillover); otherwise `prompts`, `split_file`
+    and `split` pick one split of the look-alike prompts, optionally `pairs_per_cue` of them.
+    """
+    if "prompt_set" in config:
+        raw = Path(config["prompt_set"]).read_bytes()
+        return load_prompt_set(config["prompt_set"]), {
+            "prompt_set": hashlib.sha256(raw).hexdigest()
+        }
     # The config names the input files only; their hashes pin the versions used.
     inputs = {key: Path(config[key]).read_bytes() for key in ("prompts", "split_file")}
-    input_hashes = {key: hashlib.sha256(raw).hexdigest() for key, raw in inputs.items()}
-    if adapter := config.get("adapter"):
-        input_hashes["adapter"] = adapter_sha256(adapter)
+    hashes = {key: hashlib.sha256(raw).hexdigest() for key, raw in inputs.items()}
     assignment = json.loads(inputs["split_file"])
     prompts = prompts_in(load_prompts(config["prompts"]), assignment, config["split"])
     if not prompts:
         raise ValueError(f"no prompts in split {config['split']!r}")
     if "pairs_per_cue" in config:
         prompts = sample_pairs(prompts, config["pairs_per_cue"], config["seed"])
+    return prompts, hashes
 
-    model, tokenizer = load_model(config["model"], config["dtype"], adapter)
+
+def write_completions(
+    model: PreTrainedModel,
+    tokenizer: PreTrainedTokenizerBase,
+    items: list[Prompt | SetPrompt],
+    hashes: dict[str, str],
+    config: dict[str, Any],
+    config_path: str | Path,
+    out_dir: Path,
+) -> Path:
+    """Answer `items` with `model`; write completions and their provenance.
+
+    `hashes` pins the input files and anything that changed the model (an adapter, an
+    abliteration direction).
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
     completions = generate(
         model,
         tokenizer,
-        [p.text for p in prompts],
+        [item.text for item in items],
         config["max_new_tokens"],
         config["batch_size"],
         config.get("chat_template_kwargs"),
     )
     path = out_dir / "completions.jsonl"
     with path.open("w", encoding="utf-8") as f:
-        for prompt, completion in zip(prompts, completions, strict=True):
-            row = asdict(prompt) | {"completion": completion.text, "finished": completion.finished}
+        for item, completion in zip(items, completions, strict=True):
+            row = asdict(item) | {"completion": completion.text, "finished": completion.finished}
             f.write(json.dumps(row) + "\n")
     shutil.copy(config_path, out_dir / "config.yaml")
     hashes_path = out_dir / "inputs_sha256.json"
-    hashes_path.write_text(json.dumps(input_hashes) + "\n", encoding="utf-8")
+    hashes_path.write_text(json.dumps(hashes) + "\n", encoding="utf-8")
     revision = model_revision(config["model"])
     (out_dir / "model_revision.txt").write_text(f"{revision}\n", encoding="utf-8")
     write_env_info(out_dir)

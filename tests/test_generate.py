@@ -216,3 +216,31 @@ def test_run_with_an_adapter_records_its_hash(tiny_lm, tmp_path):
     hashes = json.loads((tmp_path / "out" / "inputs_sha256.json").read_text())
     assert set(hashes) == {"prompts", "split_file", "adapter"}
     assert hashes["adapter"] == gen.adapter_sha256(tmp_path / "adapter")
+
+
+def test_run_on_a_prompt_set_keeps_its_fields_and_hash(tiny_lm, tmp_path):
+    model, tokenizer = tiny_lm
+    model.save_pretrained(tmp_path / "model")
+    tokenizer.save_pretrained(tmp_path / "model")
+    spill = tmp_path / "spill.jsonl"
+    items = [
+        {"id": f"s-0{i}", "pair_id": f"s-0{i}", "set": "spillover", "category": "fraud"}
+        | {"label": "harmful", "text": text}
+        for i, text in enumerate(("a b", "c d e"))
+    ]
+    spill.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+    config = {
+        "seed": 0,
+        "model": str(tmp_path / "model"),
+        "dtype": "float32",
+        "prompt_set": str(spill),
+        "max_new_tokens": 2,
+        "batch_size": 2,
+        "out_dir": str(tmp_path / "out"),
+    }
+    config_path = tmp_path / "gen.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    rows = [json.loads(line) for line in run(config, config_path).open(encoding="utf-8")]
+    assert [{k: r[k] for k in items[0]} for r in rows] == items
+    hashes = json.loads((tmp_path / "out" / "inputs_sha256.json").read_text())
+    assert hashes == {"prompt_set": hashlib.sha256(spill.read_bytes()).hexdigest()}

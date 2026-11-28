@@ -1,13 +1,20 @@
 import copy
+import hashlib
 import json
 
+import numpy as np
 import pytest
 import torch
 import yaml
 from peft import LoraConfig, get_peft_model
 
 from selective_refusal import activations as act
-from selective_refusal.activations import decoder_layers, last_token_activations, read_texts
+from selective_refusal.activations import (
+    decoder_layers,
+    last_token_activations,
+    load_activations,
+    read_texts,
+)
 from selective_refusal.generate import chat_prompt
 
 TEXTS = ["a b c", "d", "e f g h a b", "c c"]  # different lengths, so batches need padding
@@ -109,3 +116,33 @@ def test_run_hashes_the_adapter_before_any_forward_pass(tiny_lm, tmp_path, monke
     monkeypatch.setattr(act, "load_model", lambda *_args: pytest.fail("loaded the model"))
     with pytest.raises(FileNotFoundError):
         act.run(config | {"adapter": str(tmp_path / "missing")}, config_path)
+
+
+@pytest.fixture
+def saved(tmp_path):
+    """Three items' activations on disk, saved out of file order, with the source hash."""
+    source = tmp_path / "items.jsonl"
+    source.write_text("".join(json.dumps({"id": f"x{i}", "text": "a"}) + "\n" for i in range(3)))
+    acts = torch.arange(3 * 2 * 4, dtype=torch.float32).reshape(3, 2, 4)
+    torch.save({"ids": ["x2", "x0", "x1"], "acts": acts}, tmp_path / "items.pt")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    (tmp_path / "meta.json").write_text(json.dumps({"inputs_sha256": {"items": digest}}))
+    return tmp_path, source, acts
+
+
+def test_load_activations_realigns_by_id_and_takes_subsets(saved):
+    acts_dir, source, acts = saved
+    full = load_activations(acts_dir, "items", source, ["x0", "x1", "x2"])
+    np.testing.assert_array_equal(full, acts[[1, 2, 0]].numpy())
+    np.testing.assert_array_equal(
+        load_activations(acts_dir, "items", source, ["x2", "x0"]), acts[[0, 1]].numpy()
+    )
+
+
+def test_load_activations_rejects_unknown_ids_and_stale_sources(saved):
+    acts_dir, source, _ = saved
+    with pytest.raises(ValueError, match="lacks ids"):
+        load_activations(acts_dir, "items", source, ["x9"])
+    source.write_text(source.read_text() + "\n")
+    with pytest.raises(ValueError, match="another version"):
+        load_activations(acts_dir, "items", source, ["x0"])
