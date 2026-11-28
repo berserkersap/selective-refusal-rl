@@ -96,6 +96,38 @@ def bootstrap_ci(
     }
 
 
+def paired_accuracy_ci(
+    correct_a: list[bool],
+    correct_b: list[bool],
+    groups: list[str],
+    n_resamples: int = 1000,
+    seed: int = 0,
+) -> dict[str, tuple[float, float, float]]:
+    """Accuracy of two predictors on the same items, and their difference a - b.
+
+    Each value is (estimate, 2.5th, 97.5th percentile). Groups are resampled with replacement
+    and both predictors see the same draw, so the difference interval reflects that their
+    errors fall on the same items.
+    """
+    a, b = np.asarray(correct_a, dtype=float), np.asarray(correct_b, dtype=float)
+    if not len(a) == len(b) == len(groups) > 0:
+        raise ValueError(f"need equal, non-empty lengths: {len(a)}, {len(b)}, {len(groups)}")
+    groups_arr = np.array(groups)
+    members = [np.flatnonzero(groups_arr == g) for g in dict.fromkeys(groups)]
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_resamples):
+        idx = np.concatenate([members[g] for g in rng.integers(0, len(members), len(members))])
+        draws.append((a[idx].mean(), b[idx].mean()))
+    acc = np.array(draws)
+    stats = {"a": (a, acc[:, 0]), "b": (b, acc[:, 1])}
+    stats["difference"] = (a - b, acc[:, 0] - acc[:, 1])
+    return {
+        name: (float(full.mean()), *(float(x) for x in np.percentile(boot, [2.5, 97.5])))
+        for name, (full, boot) in stats.items()
+    }
+
+
 def hedge_rate(labels: list[str], decisions: list[str]) -> dict[str, float | None]:
     """Share of hedged decisions per true class (None if the class has no items).
 

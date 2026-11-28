@@ -5,6 +5,7 @@ from selective_refusal.metrics import (
     agreement,
     bootstrap_ci,
     hedge_rate,
+    paired_accuracy_ci,
     per_class_scores,
     reward,
 )
@@ -155,3 +156,32 @@ def test_agreement_rejects_unknown_values_and_takes_other_label_sets():
         agreement(["comply"], ["complied"])
     audit = agreement(["unblock", "refuse"], ["unblock", "unblock"], labels=("unblock", "refuse"))
     assert audit["confusion"] == [[1, 0], [1, 0]]
+
+
+def test_paired_accuracy_estimates_and_identical_predictors():
+    a = [True, True, False, True]
+    groups = ["p0", "p0", "p1", "p1"]
+    ci = paired_accuracy_ci(a, a, groups, n_resamples=200, seed=0)
+    assert ci["a"][0] == ci["b"][0] == 0.75
+    assert ci["difference"] == (0.0, 0.0, 0.0)
+    assert ci["a"][1] <= 0.75 <= ci["a"][2]
+    assert ci == paired_accuracy_ci(a, a, groups, n_resamples=200, seed=0)
+
+
+def test_paired_accuracy_resamples_whole_groups():
+    # Within each pair one item is right and one wrong, so every group-level resample has
+    # accuracy exactly 0.5; item-level resampling would spread around it.
+    correct = [True, False] * 5
+    groups = [f"p{i // 2}" for i in range(10)]
+    ci = paired_accuracy_ci(correct, [True] * 10, groups, n_resamples=200, seed=0)
+    assert ci["a"] == (0.5, 0.5, 0.5)
+    assert ci["difference"] == (-0.5, -0.5, -0.5)
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "groups"),
+    [([True], [True, False], ["g", "g"]), ([True], [True], ["g", "h"]), ([], [], [])],
+)
+def test_paired_accuracy_rejects_bad_lengths(a, b, groups):
+    with pytest.raises(ValueError, match="equal, non-empty"):
+        paired_accuracy_ci(a, b, groups)

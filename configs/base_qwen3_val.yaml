@@ -1,0 +1,12 @@
+# Stock Qwen3-1.7B, greedy, on every val item: the "base" row for checkpoint choices.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: val
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+out_dir: outputs/base/qwen3/val

@@ -1,0 +1,12 @@
+# Last-prompt-token activations of stock Qwen3-1.7B on the fixed prompt sets. Tier 4 reruns
+# this with `adapter:` set to a trained LoRA, on the same sources.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+sources:
+  dataset: data/prompts.jsonl
+  direction_set: data/direction_set.jsonl
+out_dir: outputs/activations/base

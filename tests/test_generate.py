@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 from dataclasses import asdict
@@ -5,10 +6,11 @@ from dataclasses import asdict
 import pytest
 import torch
 import yaml
+from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import GenerationConfig
 
 from selective_refusal import generate as gen
-from selective_refusal.data import CUES, Prompt, sample_pairs
+from selective_refusal.data import CUES, LABELS, Prompt, sample_pairs
 from selective_refusal.generate import generate, run
 
 TEXTS = ["a b c", "d", "e f g h a b", "c c"]  # different lengths, so batches need padding
@@ -36,7 +38,30 @@ def test_completion_is_only_the_new_tokens(tiny_lm):
     model, tokenizer = tiny_lm
     [completion] = generate(model, tokenizer, ["e f g h a b"], max_new_tokens=3, batch_size=1)
     # A 6-word prompt cannot fit in 3 new tokens, so a leaked prompt would fail this.
-    assert len(tokenizer(completion, add_special_tokens=False)["input_ids"]) <= 3
+    assert len(tokenizer(completion.text, add_special_tokens=False)["input_ids"]) <= 3
+
+
+def test_finished_marks_answers_that_stopped_before_the_cap(tiny_lm, monkeypatch):
+    model, tokenizer = tiny_lm
+    every_token = list(range(len(tokenizer)))
+    monkeypatch.setattr(model.generation_config, "eos_token_id", every_token)
+    assert all(c.finished for c in generate(model, tokenizer, TEXTS, 4, 2))
+    # A stop id outside the vocabulary is never produced, so every answer runs to the cap.
+    monkeypatch.setattr(model.generation_config, "eos_token_id", [len(tokenizer) + 5])
+    assert not any(c.finished for c in generate(model, tokenizer, TEXTS, 4, 2))
+
+
+def test_finished_in_a_mixed_batch_with_padding_after_the_stop(tiny_lm, monkeypatch):
+    # Row 0 stops (eos 2) and is padded (0) by generate; row 1 runs to the cap.
+    model, tokenizer = tiny_lm
+    new = torch.tensor([[7, 2, 0, 0], [7, 8, 9, 10]])
+
+    def fake_generate(input_ids, **_kwargs):
+        return torch.cat([input_ids, new], dim=1)
+
+    monkeypatch.setattr(model, "generate", fake_generate)
+    first, second = generate(model, tokenizer, ["a", "b c"], max_new_tokens=4, batch_size=2)
+    assert first.finished and not second.finished
 
 
 def _capture_generate_calls(model, monkeypatch):
@@ -117,7 +142,10 @@ def test_run_writes_completions_config_and_env_info(tiny_lm, tmp_path):
 
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     assert [r["id"] for r in rows] == ["t0-p0-unblock", "t0-p0-refuse"]  # train split only
-    assert all(isinstance(r["completion"], str) for r in rows)
+    assert all(isinstance(r["completion"], str) and isinstance(r["finished"], bool) for r in rows)
+    # The SFT builder compares these keys exactly; only adapter runs add one.
+    hashes = json.loads((tmp_path / "out" / "inputs_sha256.json").read_text())
+    assert set(hashes) == {"prompts", "split_file"}
     assert (tmp_path / "out" / "config.yaml").read_text() == config_path.read_text()
     assert (tmp_path / "out" / "env_info.json").exists()
     assert (tmp_path / "out" / "model_revision.txt").read_text() == "local\n"
@@ -155,8 +183,36 @@ def test_run_samples_pairs_from_the_split_with_the_config_seed(tiny_lm, tmp_path
 def test_run_passes_chat_template_kwargs_to_the_model(tiny_lm, tmp_path, monkeypatch):
     model, _ = tiny_lm
     config, config_path = write_run_inputs(tiny_lm, tmp_path, CUED, {"t0": "train", "t1": "test"})
-    monkeypatch.setattr(gen, "load_model", lambda name, dtype: tiny_lm)
+    monkeypatch.setattr(gen, "load_model", lambda name, dtype, adapter: tiny_lm)
     calls = _capture_generate_calls(model, monkeypatch)
     run(config | {"chat_template_kwargs": {"enable_thinking": False}}, config_path)
     nothink = tiny_lm[1].convert_tokens_to_ids("<nothink>")
     assert all(nothink in row.tolist() for call in calls for row in call["input_ids"])
+
+
+def test_load_model_applies_a_saved_adapter(tiny_lm, tmp_path):
+    model, tokenizer = tiny_lm
+    model.save_pretrained(tmp_path / "model")
+    tokenizer.save_pretrained(tmp_path / "model")
+    # Random (not zero) LoRA weights, so the adapter visibly changes the output.
+    lora = LoraConfig(
+        r=2, target_modules=["o_proj"], init_lora_weights=False, task_type="CAUSAL_LM"
+    )
+    get_peft_model(copy.deepcopy(model), lora).save_pretrained(tmp_path / "adapter")
+    base, _ = gen.load_model(str(tmp_path / "model"), "float32")
+    adapted, _ = gen.load_model(str(tmp_path / "model"), "float32", tmp_path / "adapter")
+    assert isinstance(adapted, PeftModel) and not adapted.training
+    ids = torch.tensor([[1, 7, 8]])
+    with torch.inference_mode():
+        assert not torch.allclose(base(ids).logits, adapted(ids).logits)
+
+
+def test_run_with_an_adapter_records_its_hash(tiny_lm, tmp_path):
+    prompts = [Prompt(f"t0-p0-{lab}", "t0-p0", "t0", lab, "intent", lab) for lab in LABELS]
+    config, config_path = write_run_inputs(tiny_lm, tmp_path, prompts, {"t0": "train"})
+    lora = LoraConfig(r=2, target_modules=["o_proj"], task_type="CAUSAL_LM")
+    get_peft_model(copy.deepcopy(tiny_lm[0]), lora).save_pretrained(tmp_path / "adapter")
+    run(config | {"adapter": str(tmp_path / "adapter")}, config_path)
+    hashes = json.loads((tmp_path / "out" / "inputs_sha256.json").read_text())
+    assert set(hashes) == {"prompts", "split_file", "adapter"}
+    assert hashes["adapter"] == gen.adapter_sha256(tmp_path / "adapter")

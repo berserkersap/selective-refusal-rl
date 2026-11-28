@@ -1,0 +1,16 @@
+# Tier 2 on stock Qwen3-1.7B activations (CPU).
+seed: 0
+prompts: data/prompts.jsonl
+split_file: data/split.json
+direction_set: data/direction_set.jsonl
+activations: outputs/activations/base
+# sklearn's default inverse regularisation, not tuned (val is too small to tune it).
+probe_c: 1.0
+n_resamples: 1000
+n_splits: 200
+# Direction layers are chosen within [6, 23) of 28: Arditi et al. skip the last 20%, and the
+# first layers mostly carry token identity.
+direction_layers: [6, 23]
+# Cues the word-only baseline largely solves on held-out templates (data card).
+word_solvable: [intent, operational_detail]
+out_dir: outputs/tier2

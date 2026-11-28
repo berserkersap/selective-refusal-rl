@@ -1,4 +1,5 @@
-.PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report
+.PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
+	tier2-gpu base-generate activations tier2-report
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -50,3 +51,18 @@ pilot-judge: $(PILOT_COMPLETIONS)
 pilot-report:
 	uv run python scripts/pilot_report.py outputs/pilot --verdicts v1=judge_prompt_v1 \
 		--verdicts v2=. $(if $(SHEET),--sheet $(SHEET))
+
+# GPU, from your own terminal: stock-model answers on every split, then activations.
+tier2-gpu: base-generate activations
+
+base-generate: data/prompts.jsonl data/split.json
+	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/base_qwen3_train.yaml
+	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/base_qwen3_val.yaml
+	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/base_qwen3_test.yaml
+
+activations: data/prompts.jsonl data/direction_set.jsonl
+	HF_HUB_OFFLINE=1 uv run python scripts/extract_activations.py configs/activations_base_qwen3.yaml
+
+# CPU. Probe vs words per cue and the refusal directions -> outputs/tier2/.
+tier2-report:
+	uv run python scripts/tier2_report.py configs/tier2_qwen3.yaml
