@@ -1,4 +1,4 @@
-.PHONY: setup hooks lint test split pilot pilot-generate pilot-judge pilot-report
+.PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -20,9 +20,17 @@ lint:
 test:
 	uv run pytest
 
-# Topic -> train/val/test map for data/prompts.jsonl (committed as data/split.json).
+# Topic -> train/val/test map from the source slots (committed as data/split.json).
 split:
 	uv run python scripts/make_split.py configs/split.yaml
+
+# data/source/pairs.yaml + data/split.json -> data/prompts.jsonl (committed).
+data:
+	uv run python scripts/build_prompts.py
+
+# Word-only shortcut report for the data card -> outputs/shortcuts/.
+shortcuts:
+	uv run python scripts/shortcut_report.py configs/shortcuts.yaml
 
 # GPU, from your own terminal; models must already be in the HF cache. Both models answer
 # the same sampled train pairs, then both judges grade both sets of answers.

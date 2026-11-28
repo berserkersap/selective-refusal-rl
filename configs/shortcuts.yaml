@@ -1,0 +1,6 @@
+# Word-only shortcut report for the data card (make shortcuts).
+seed: 0
+prompts: data/prompts.jsonl
+split_file: data/split.json
+top_k: 20
+out_dir: outputs/shortcuts
