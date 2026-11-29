@@ -1,0 +1,13 @@
+# Tier-4 controls. GPU (scripts/tier4_controls_gpu.py, one model per run): answers with control
+# directions ablated, generated with the tier-4 config's model, eval sets and settings.
+# CPU: read by scripts/tier4_report.py --controls.
+# Seed of the random direction (one vector, shared by every model).
+seed: 0
+tier4_config: configs/tier4_qwen3.yaml
+# own_direction_set: the model's own harmful-vs-harmless direction at the stock layer (trained
+# models only). random: the seeded random direction, scaled to the stock direction's norm.
+controls:
+  base: [random]
+  sft: [random]
+  grpo: [own_direction_set, random]
+out_dir: outputs/tier4_controls

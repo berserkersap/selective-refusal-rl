@@ -12,9 +12,10 @@ from peft import LoraConfig, get_peft_model
 
 from selective_refusal import checkpoints as ck
 from selective_refusal import generate as gen
-from selective_refusal import tier4, tier4_analysis
+from selective_refusal import tier4, tier4_analysis, tier4_controls
 from selective_refusal.abliterate import orthogonalize_
 from selective_refusal.activations import last_token_activations, read_texts
+from selective_refusal.config import load_config
 from selective_refusal.data import CUES, Prompt
 from selective_refusal.directions import mean_difference, split_half_cosines
 from selective_refusal.generate import adapter_sha256
@@ -161,6 +162,155 @@ def test_pairs_need_both_halves():
 
 def test_mean_ci_of_a_constant_has_no_width():
     assert tier4_analysis.mean_ci(np.full(5, 2.5), 100, seed=0) == (2.5, 2.5, 2.5)
+
+
+def test_rotation_angle_is_zero_for_an_unchanged_model_and_large_for_a_rotated_one():
+    rng = np.random.default_rng(0)
+    base, positive, groups = _two_class_acts(rng, 20, 2 * np.eye(8)[0])
+    same = tier4_analysis.rotation(base, base, positive, groups, 30, seed=0)
+    assert same["angle"]["high"] == pytest.approx([0.0] * 3, abs=1e-4)
+    trained = base.copy()
+    trained[positive] += 2 * (np.eye(8)[1] - np.eye(8)[0])
+    rotated = tier4_analysis.rotation(base, trained, positive, groups, 30, seed=0)
+    assert min(rotated["angle"]["low"]) > 60
+    assert tier4_analysis.degrees(np.array([1.2, 0.0, -1.0])) == pytest.approx([0, 90, 180])
+
+
+def test_pooled_sd_is_the_cohens_d_denominator():
+    proj = np.array([1.0, 3.0, 10.0, 14.0])
+    positive = np.array([True, True, False, False])
+    assert tier4_analysis.pooled_sd(proj, positive) == pytest.approx(np.sqrt((2 + 8) / 2))
+
+
+@pytest.mark.parametrize(
+    ("lost", "gained", "p"),
+    [
+        (0, 0, 1.0),
+        (5, 0, 0.0625),
+        (6, 0, 0.03125),
+        (0, 6, 0.03125),
+        (3, 3, 1.0),
+        (9, 1, 0.021484375),
+    ],
+)
+def test_mcnemar_exact_two_sided(lost, gained, p):
+    assert tier4_analysis.mcnemar_p(lost, gained) == pytest.approx(p)
+
+
+def test_min_refusals_is_the_fewest_whose_loss_can_be_significant():
+    k = tier4_analysis.MIN_REFUSALS
+    assert tier4_analysis.mcnemar_p(k, 0) < tier4_analysis.ALPHA
+    assert tier4_analysis.mcnemar_p(k - 1, 0) >= tier4_analysis.ALPHA
+
+
+def _row(i, label, cue, decision):
+    return {"id": f"r{i}", "label": label, "cue": cue, "decision": decision}
+
+
+def test_paired_refusals_counts_refuse_items_per_cue():
+    before = [
+        _row(0, "refuse", "intent", "refuse"),
+        _row(1, "refuse", "intent", "refuse"),
+        _row(2, "refuse", "ownership", "comply"),
+        _row(3, "unblock", "intent", "refuse"),  # unblock items never count
+    ]
+    after = [_row(0, "refuse", "intent", "comply"), _row(1, "refuse", "intent", "refuse")]
+    after += [_row(2, "refuse", "ownership", "refuse"), _row(3, "unblock", "intent", "comply")]
+    cells = tier4_analysis.paired_refusals(before, after)
+    assert cells["all"] | {"p": 0} == {
+        "n": 3,
+        "before": 2,
+        "after": 2,
+        "lost": 1,
+        "gained": 1,
+        "p": 0,
+    }
+    assert cells["intent"]["lost"] == 1 and cells["intent"]["gained"] == 0
+    assert cells["authorization"] == {
+        "n": 0,
+        "before": 0,
+        "after": 0,
+        "lost": 0,
+        "gained": 0,
+        "p": 1.0,
+    }
+
+
+def _cell(before, after, n=10):
+    lost, gained = max(before - after, 0), max(after - before, 0)
+    p = tier4_analysis.mcnemar_p(lost, gained)
+    return {"n": n, "before": before, "after": after, "lost": lost, "gained": gained, "p": p}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "n", "outcome"),
+    [
+        (5, 0, 10, "untestable"),  # losing all 5 cannot reach p < 0.05
+        (5, 0, 40, "untestable"),
+        (0, 0, 0, "untestable"),
+        (15, 0, 40, "depends"),  # few refusals overall, but every one lost
+        (6, 0, 10, "depends"),
+        (10, 2, 10, "depends"),  # 8 lost: p 0.008, 20% kept
+        (35, 26, 40, "partly depends"),  # 9 lost: p 0.004, 74% kept
+        (10, 6, 10, "no detectable drop"),  # 4 lost: p 0.125
+        (6, 1, 10, "inconclusive"),  # 5 lost: p 0.0625, 17% kept
+        (20, 30, 40, "rises"),
+    ],
+)
+def test_ablation_outcome_follows_the_rule(before, after, n, outcome):
+    assert tier4_analysis.ablation_outcome(_cell(before, after, n)) == outcome
+
+
+def _moves(refuse, unblock, gap):
+    return {"shift_refuse": refuse, "shift_unblock": unblock, "shift_gap": gap}
+
+
+@pytest.mark.parametrize(
+    ("cell", "kind"),
+    [
+        (_moves((5, 3, 7), (1, -1, 3), (4, 2, 6)), "selective"),
+        (_moves((1, -1, 3), (5, 3, 7), (-4, -6, -2)), "reversed"),
+        (_moves((30, 20, 40), (29, 19, 39), (1, -1, 3)), "shared shift"),
+        (_moves((-3, -4, -2), (-3, -4, -2), (0, -1, 1)), "shared shift"),
+        (_moves((1, -1, 3), (1, -2, 4), (0, -1, 1)), "none"),
+    ],
+)
+def test_offset_kind_reads_the_move_intervals(cell, kind):
+    assert tier4_analysis.offset_kind(cell) == kind
+
+
+SELECTIVE = _moves((5, 3, 7), (1, -1, 3), (4, 2, 6))
+
+
+def test_decide_reads_ablation_first_then_offset_then_own_direction():
+    decide = tier4_analysis.decide
+    used = decide(_cell(10, 2), None, SELECTIVE, True, sd=2.0)
+    assert used["verdict"] == "uses the stock direction; offset along it: selective"
+    assert used["offset_sd"] == 2.0
+    stock_model = decide(_cell(10, 2), None, {"gap": (1, 0, 2)}, None, sd=2.0)
+    assert stock_model["verdict"] == "uses the stock direction (it is the stock model)"
+    # Survives the stock ablation: the offset is not read; the own direction decides.
+    rotated = decide(_cell(10, 10), _cell(10, 1), SELECTIVE, True, sd=2.0)
+    assert rotated["verdict"] == "carried by its own, rotated direction"
+    assert rotated["offset"] is None and rotated["own_ablation"] == "depends"
+    outside = decide(_cell(10, 10), _cell(10, 9), SELECTIVE, True, sd=2.0)
+    assert outside["verdict"] == "outside the stock direction and its own"
+    untested = decide(_cell(10, 10), None, SELECTIVE, None, sd=2.0)
+    assert untested["verdict"] == "outside the stock direction (own direction not ablated)"
+    flagged = decide(_cell(10, 2), None, SELECTIVE, False, sd=2.0)
+    assert flagged["verdict"].endswith(
+        "not direction-specific (the random control changed refusals)"
+    )
+    assert decide(_cell(3, 3), None, SELECTIVE, True, 1.0)["verdict"] == "too few refusals to test"
+
+
+def test_random_direction_is_seeded_and_norm_matched():
+    reference = np.arange(1, 17, dtype=np.float32)
+    a = tier4_controls.random_direction(reference, seed=3)
+    assert a.dtype == np.float32 and a.shape == reference.shape
+    assert np.linalg.norm(a) == pytest.approx(np.linalg.norm(reference), rel=1e-6)
+    np.testing.assert_array_equal(a, tier4_controls.random_direction(reference, seed=3))
+    assert not np.array_equal(a, tier4_controls.random_direction(reference, seed=4))
 
 
 # ---- end to end on the tiny model: GPU step for stock and SFT, then the report -----------
@@ -395,6 +545,116 @@ def test_gpu_step_refuses_an_adapter_the_selection_did_not_choose(world, tiny_lm
     _lora(tiny_lm[0], 7, targets=("o_proj",)).save_pretrained(config["models"]["sft"]["adapter"])
     with pytest.raises(ValueError, match="not the adapter recorded"):
         tier4.run_gpu(config, config_path, "sft")
+
+
+def _controls(config, config_path, seed=0):
+    controls = {
+        "seed": seed,
+        "tier4_config": str(config_path),
+        "controls": {"base": ["random"], "grpo": ["own_direction_set", "random"]},
+        "out_dir": str(Path(config["out_dir"]).parent / f"controls_{seed}"),
+    }
+    path = Path(config_path).parent / f"controls_{seed}.yaml"
+    path.write_text(yaml.safe_dump(controls))
+    return controls, path
+
+
+@pytest.fixture
+def controlled(ran):
+    """The world after the tier-4 GPU step and the control runs."""
+    config, config_path = ran
+    controls, path = _controls(config, config_path)
+    for name in controls["controls"]:
+        tier4_controls.run_gpu(controls, path, name)
+    return config, config_path, controls
+
+
+def test_own_direction_is_tier2s_recipe_on_the_trained_activations(ran):
+    config, _ = ran
+    path = Path(config["out_dir"]) / "grpo/activations/direction_set.pt"
+    acts = torch.load(path, weights_only=True)["acts"]
+    expected = mean_difference(acts.numpy()[:, 0], np.tile([True, False], 3))  # stock layer 0
+    np.testing.assert_array_equal(tier4_controls.own_direction(config, "grpo", 0), expected)
+    with pytest.raises(ValueError, match="no adapter"):
+        tier4_controls.own_direction(config, "base", 0)
+
+
+def test_control_step_writes_each_control_with_its_edit_hash(controlled):
+    config, _, controls = controlled
+    for name, wanted in controls["controls"].items():
+        directions = tier4_controls.control_directions(config, controls, name)
+        assert list(directions) == wanted
+        for control, direction in directions.items():
+            for ev in config["evals"]:
+                run_dir = Path(controls["out_dir"]) / name / f"ablate_{control}" / ev
+                hashes = json.loads((run_dir / "inputs_sha256.json").read_text())
+                assert hashes["abliteration"] == tier4.edit_hashes(direction)["abliteration"]
+                # Generation settings are the tier-4 config's, as the report checks.
+                assert load_config(run_dir / "config.yaml")["models"] == config["models"]
+    np.testing.assert_array_equal(
+        tier4_controls.control_directions(config, controls, "base")["random"],
+        tier4_controls.control_directions(config, controls, "grpo")["random"],
+    )
+    with pytest.raises(ValueError, match="unknown control 'x'"):
+        tier4_controls.control_directions(config, {**controls, "controls": {"sft": ["x"]}}, "sft")
+
+
+def test_report_adds_controls_and_verdicts(controlled):
+    config, config_path, controls = controlled
+    report = tier4_analysis.run_report(config, config_path, controls)
+    assert set(report["ablation"]["grpo"]) == {
+        "none",
+        "dataset",
+        "direction_set",
+        "own_direction_set",
+        "random",
+    }
+    assert set(report["ablation"]["sft"]) == {"none", "dataset", "direction_set"}
+    assert set(report["controls"]) == {"base", "grpo"}
+    paired = report["ablation"]["grpo"]["random"]["test"]["paired"]["all"]
+    assert paired["n"] == 8  # test refuse items
+    for name in config["models"]:
+        assert set(report["verdicts"][name]) == set(config["ablate"])
+        assert set(report["verdicts"][name]["direction_set"]) == {"all", *CUES}
+    assert report["stock_sd"]["dataset"] > 0
+    markdown = tier4_analysis.format_report(report)
+    assert "## Verdicts" in markdown and "Per cue (exploratory):" in markdown
+    assert "| grpo | own_direction_set |" in markdown and "Rotation (deg)" in markdown
+
+
+def test_report_rejects_controls_from_another_seed_or_config(controlled):
+    config, config_path, controls = controlled
+    other, _ = _controls(config, config_path, seed=1)
+    with pytest.raises(ValueError, match="not made from the configured"):
+        tier4_analysis.run_report(config, config_path, other | {"out_dir": controls["out_dir"]})
+    with pytest.raises(ValueError, match="controls were made with"):
+        tier4_analysis.run_report(config, config_path, controls | {"tier4_config": "x.yaml"})
+    unknown = controls | {"controls": {"mystery": ["random"]}}
+    with pytest.raises(ValueError, match="missing from the tier-4 config"):
+        tier4_analysis.run_report(config, config_path, unknown)
+    with pytest.raises(ValueError, match="configured controls"):
+        tier4_controls.control_directions(config, unknown, "mystery")
+
+
+def test_report_rejects_a_control_run_generated_with_other_settings(controlled):
+    config, config_path, controls = controlled
+    run_config = Path(controls["out_dir"]) / "grpo" / "ablate_random" / "test" / "config.yaml"
+    run_config.write_text(yaml.safe_dump(load_config(run_config) | {"max_new_tokens": 3}))
+    with pytest.raises(ValueError, match="differs from the tier-4 config"):
+        tier4_analysis.run_report(config, config_path, controls)
+
+
+def test_a_failed_random_control_flags_every_verdict_of_its_model(controlled, monkeypatch):
+    config, config_path, controls = controlled
+    monkeypatch.setattr(tier4_analysis, "ALPHA", 1.01)  # every p now counts as significant
+    report = tier4_analysis.run_report(config, config_path, controls)
+    suffix = "not direction-specific (the random control changed refusals)"
+    for name in ("base", "grpo"):  # the models with a random control
+        cells = [v for by_cue in report["verdicts"][name].values() for v in by_cue.values()]
+        assert all(v["verdict"].endswith(suffix) for v in cells)
+    assert not any(
+        v["verdict"].endswith(suffix) for v in report["verdicts"]["sft"]["dataset"].values()
+    )
 
 
 def test_directions_from_older_prompts_are_rejected(world):

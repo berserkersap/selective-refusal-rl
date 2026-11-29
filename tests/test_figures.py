@@ -77,6 +77,11 @@ def tier4(models: tuple[str, ...] = ("base", "sft", "grpo"), variants=figures.VA
             "low": [0.9] * 4,
             "high": [1.0] * 4,
         },
+        "angle": {
+            "median": [14.1, np.nan, 21.6, 8.1],
+            "low": [0.0] * 4,
+            "high": [25.8] * 4,
+        },
     }
     proj = {
         c: {"refuse": [2.0, 1.5, 2.5], "unblock": [-1.0, -1.4, -0.6], "gap": [3.0, 2.4, 3.6]}
@@ -89,7 +94,12 @@ def tier4(models: tuple[str, ...] = ("base", "sft", "grpo"), variants=figures.VA
         "refuse_recall": [0.62, 0.5, 0.72],
     }
     run = {"test": scores, "val": scores, "spillover": {"comply": [0.3, 0.2, 0.4], "ran_to_cap": 0}}
-    out = {"layers": {"dataset": 1, "direction_set": 2}, "models": {}, "ablation": {}}
+    out = {
+        "layers": {"dataset": 1, "direction_set": 2},
+        "stock_sd": {"dataset": 2.0, "direction_set": 4.0},
+        "models": {},
+        "ablation": {},
+    }
     for m in models:
         out["models"][m] = {"projections": dict.fromkeys(figures.DIRECTIONS, proj)}
         if m != "base":
@@ -181,13 +191,13 @@ def test_eval_results_draws_only_the_models_present():
     assert labels[0] == "all" and "intent*" in labels
 
 
-def test_rotation_draws_the_disattenuated_median_per_trained_model():
+def test_rotation_draws_the_median_angle_per_trained_model():
     fig = figures.rotation(tier4(("base", "sft")))
     assert len(fig.axes) == 2
     for ax in fig.axes:
         (line,) = [line for line in ax.lines if line.get_label() == "sft"]
-        np.testing.assert_array_equal(line.get_ydata(), [0.97, np.nan, 0.93, 0.99])
-        assert any(line.get_ydata()[0] == 1 for line in ax.lines)  # the reference at 1
+        np.testing.assert_array_equal(line.get_ydata(), [14.1, np.nan, 21.6, 8.1])
+        assert any(line.get_ydata()[0] == 0 for line in ax.lines)  # the reference at 0 deg
     with pytest.raises(ValueError, match="no trained model"):
         figures.rotation(tier4(("base",)))
 
@@ -206,7 +216,7 @@ def test_rotation_reads_what_tier4_writes():
     fig = figures.rotation(report)
     for ax, direction in zip(fig.axes, figures.DIRECTIONS, strict=True):
         (line,) = [line for line in ax.lines if line.get_label() == "sft"]
-        np.testing.assert_allclose(line.get_ydata(), rot["disattenuated"]["median"])
+        np.testing.assert_allclose(line.get_ydata(), rot["angle"]["median"])
         dashed = [line for line in ax.lines if line.get_linestyle() == "--"]
         assert [line.get_xdata()[0] for line in dashed] == [report["layers"][direction]]
 
@@ -219,13 +229,15 @@ def test_grpo_curves_rejects_a_selection_from_another_run():
         figures.grpo_curves(train_log(steps=20), selection(), 17, 10)
 
 
-def test_projections_dodge_refuse_and_unblock_within_each_model():
-    fig = figures.projections(tier4(("base", "grpo")))
-    for ax in fig.axes:
+def test_projections_dodge_refuse_and_unblock_in_stock_sd_units():
+    report = tier4(("base", "grpo"))
+    fig = figures.projections(report)
+    for ax, direction in zip(fig.axes, figures.DIRECTIONS, strict=True):
         bars = errorbars(ax)
         assert len(bars) == 4
         (rx, ry), (ux, uy) = plotted(bars[0]), plotted(bars[1])
-        assert ry[0] == 2.0 and uy[0] == -1.0
+        sd = report["stock_sd"][direction]
+        assert ry[0] == pytest.approx(2.0 / sd) and uy[0] == pytest.approx(-1.0 / sd)
         assert rx[0] < ux[0]
 
 
@@ -252,6 +264,12 @@ def test_save_is_byte_reproducible(tmp_path):
     b = figures.save(figures.ablation(tier4()), tmp_path / "b.svg")
     assert a.read_bytes() == b.read_bytes()
     assert b"<dc:date>" not in a.read_bytes()
+
+
+def test_svg_text_stays_text(tmp_path):
+    svg = figures.save(figures.ablation(tier4()), tmp_path / "a.svg").read_text()
+    assert "Pair consistency, test" in svg  # a title, as searchable text
+    assert 'id="DejaVuSans' not in svg  # no glyph outlines
 
 
 def test_build_names_the_make_target_of_a_missing_input(tmp_path):

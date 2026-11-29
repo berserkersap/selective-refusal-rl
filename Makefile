@@ -1,7 +1,8 @@
 .PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
 	tier2-gpu base-generate activations tier2-report sft-data sft eval-gpu eval-generate eval-judge \
 	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report sft-select grpo-smoke grpo \
-	grpo-select eval-grpo tier4-gpu tier4-report figures grpo-sheet grpo-sheet-score
+	grpo-select eval-grpo tier4-gpu tier4-controls-gpu tier4-report figures grpo-sheet \
+	grpo-sheet-score
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -222,12 +223,25 @@ outputs/tier4/%/.done: $(TIER4_INPUTS)
 outputs/tier4/sft/.done: $(SELECTED_SFT)
 outputs/tier4/grpo/.done: $(SELECTED_GRPO) $(SELECTED_SFT)
 
-# CPU, after tier2-gpu, tier2-report and eval-grpo. Rotation, offset and ablation tables ->
-# outputs/tier4/report.md; the unablated rows come from each model's evaluation answers.
-tier4-report: tier4-gpu outputs/base/qwen3/val/completions.jsonl \
+# GPU, from your own terminal, after tier4-gpu: per model, answers with its control directions
+# ablated (one random direction for every model, GRPO's own harmful direction). Separate from
+# TIER4_CODE, so adding controls never reruns tier4-gpu; a tier4-gpu rerun reruns them.
+TIER4_CONTROLS := $(foreach m,base sft grpo,outputs/tier4_controls/$(m)/.done)
+tier4-controls-gpu: $(TIER4_CONTROLS)
+
+outputs/tier4_controls/%/.done: configs/tier4_controls_qwen3.yaml outputs/tier4/%/.done \
+		scripts/tier4_controls_gpu.py $(PKG)/tier4_controls.py
+	HF_HUB_OFFLINE=1 uv run python scripts/tier4_controls_gpu.py configs/tier4_controls_qwen3.yaml $*
+	touch $@
+
+# CPU, after tier2-gpu, tier2-report and eval-grpo. Rotation, offset, ablation, control and
+# verdict tables -> outputs/tier4/report.md; the unablated rows come from each model's
+# evaluation answers.
+tier4-report: tier4-gpu $(TIER4_CONTROLS) outputs/base/qwen3/val/completions.jsonl \
 		outputs/base/qwen3/test/completions.jsonl outputs/base/qwen3/spillover/.done \
 		outputs/sft/qwen3/eval/.done outputs/grpo/qwen3/eval/.done
-	uv run python scripts/tier4_report.py configs/tier4_qwen3.yaml
+	uv run python scripts/tier4_report.py configs/tier4_qwen3.yaml \
+		--controls configs/tier4_controls_qwen3.yaml
 
 # CPU. Report figures -> outputs/figures/<name>.svg; each redraws in seconds from the saved
 # reports, which it does not rebuild: run eval-report and tier4-report first.

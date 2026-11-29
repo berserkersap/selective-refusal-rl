@@ -35,7 +35,8 @@ DIRECTION_TITLES = {
     "direction_set": "Direction set (harmful vs harmless)",
 }
 VARIANTS = ("none", "dataset", "direction_set")
-HATCHES = {"none": "", "dataset": "////", "direction_set": "...."}
+# Line hatches only: a dot hatch ("....") writes about 1 MB of circles into each SVG.
+HATCHES = {"none": "", "dataset": "////", "direction_set": "xxx"}
 # Categorical slots 1-5 of the reference palette, in its validated order.
 MODEL_COLORS = {
     "base": "#257de0",
@@ -50,7 +51,7 @@ WIDTH = 6.5  # inches: the text width of the printed report
 TOLERANCE = 1e-9  # float rounding allowed between an estimate and its interval
 STYLE = {
     "svg.hashsalt": "selective-refusal",  # fixed clip-path ids: same data, same bytes
-    "svg.fonttype": "path",  # glyphs as paths, so viewers without the font render alike
+    "svg.fonttype": "none",  # text stays text: small, searchable files; the viewer's font draws it
     "font.family": "DejaVu Sans",
     "font.size": 8,
     "text.color": INK,
@@ -299,30 +300,31 @@ def eval_results(report: dict[str, Any]) -> Figure:
 
 
 def rotation(tier4: dict[str, Any]) -> Figure:
-    """Disattenuated cosine of each trained model's direction with the base one per layer:
-    median over split-halves, band 2.5-97.5%. 1 means the same direction up to resampling
-    noise. Splits with a non-positive ceiling are dropped; a layer with none left is a gap.
-    The y-axis is fixed, so bands at noisy early layers are clipped."""
+    """Rotation of each trained model's direction from the base one per layer, in degrees (the
+    disattenuated cosine as an angle): median over split-halves, band 2.5-97.5%. 0 means the
+    same direction up to resampling noise. Splits with a non-positive ceiling are dropped; a
+    layer with none left is a gap. The y-axis is fixed, so bands at noisy early layers are
+    clipped."""
     trained = {m: v["rotation"] for m, v in tier4["models"].items() if "rotation" in v}
     if not trained:
         raise ValueError("no trained model in the tier-4 report")
     fig, axes = _figure(1, len(DIRECTIONS), 2.9, share=True)
     with mpl.rc_context(STYLE):
         for ax, direction in zip(axes[0], DIRECTIONS, strict=True):
-            ax.axhline(1, color=INK_2, lw=1, ls=":")
+            ax.axhline(0, color=INK_2, lw=1, ls=":")
             for name, rot in trained.items():
-                d, color = rot[direction]["disattenuated"], model_color(name)
+                d, color = rot[direction]["angle"], model_color(name)
                 layers = np.arange(len(d["median"]))
                 ax.fill_between(layers, d["low"], d["high"], color=color, alpha=0.2, lw=0)
                 # Markers keep a value visible when its neighbours are gaps.
                 ax.plot(layers, d["median"], color=color, marker=".", ms=4, label=name)
-            ax.set_ylim(0, 1.2)
+            ax.set_ylim(0, 90)
             layer = tier4["layers"][direction]
             ax.axvline(layer, color=AXIS, lw=1, ls="--")
             ax.set_title(f"{DIRECTION_TITLES[direction]}\n(tier-2 layer {layer} dashed)")
             ax.set_xlabel("Layer")
             ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-        axes[0, 0].set_ylabel("Disattenuated cosine with base (clipped at 1.2)")
+        axes[0, 0].set_ylabel("Rotation from base, degrees (clipped at 90)")
         handles = [
             Line2D(
                 [], [], color=INK_2, lw=1, ls=":", label="same direction up to resampling noise"
@@ -338,7 +340,8 @@ def rotation(tier4: dict[str, Any]) -> Figure:
 
 def projections(tier4: dict[str, Any]) -> Figure:
     """Mean projection of refuse (filled) and unblock (open) test items onto the fixed base
-    direction, per cue and model, with a 95% interval per class."""
+    direction, per cue and model, with a 95% interval per class, in units of the base model's
+    pooled within-class SD along the direction (as in the tier-4 tables)."""
     models = {m: v["projections"] for m, v in tier4["models"].items()}
     cues = ("all", *CUES)
     fig, axes = _figure(len(DIRECTIONS), 1, 4.8)
@@ -346,15 +349,20 @@ def projections(tier4: dict[str, Any]) -> Figure:
     label_shift = 0.15 / max(len(models), 1)  # refuse left, unblock right, within a model
     with mpl.rc_context(STYLE):
         for ax, direction in zip(axes[:, 0], DIRECTIONS, strict=True):
+            sd = tier4["stock_sd"][direction]
             for offset, (name, proj) in zip(offsets, models.items(), strict=True):
                 x = np.arange(len(cues)) + offset
                 p, color = proj[direction], model_color(name)
-                _dots(ax, x - label_shift, [p[c]["refuse"] for c in cues], color, "o", True)
-                _dots(ax, x + label_shift, [p[c]["unblock"] for c in cues], color, "s", False)
+                for label, shift, marker, filled in (
+                    ("refuse", -label_shift, "o", True),
+                    ("unblock", label_shift, "s", False),
+                ):
+                    stats = [[v / sd for v in p[c][label]] for c in cues]
+                    _dots(ax, x + shift, stats, color, marker, filled)
             ax.axhline(0, color=AXIS, lw=0.8)
             ax.set_xticks(range(len(cues)), [_cue_label(c, []) for c in cues])
             ax.set_title(f"{DIRECTION_TITLES[direction]}, layer {tier4['layers'][direction]}")
-            ax.set_ylabel("Projection on base direction\n(95% CI per class; paired gap in table)")
+            ax.set_ylabel("Projection on base direction, base SDs\n(95% CI per class)")
         handles = [
             *_model_handles(list(models)),
             Line2D([], [], color=INK_2, marker="o", ls="", label="refuse items"),
