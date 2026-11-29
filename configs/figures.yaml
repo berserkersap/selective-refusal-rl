@@ -1,0 +1,16 @@
+# Report figures (CPU) from the results JSON files -> one SVG per figure in out_dir.
+# Nothing here is random; load_config requires a seed in every config.
+seed: 0
+# Each input names the make target that writes it, for the error when it is missing.
+inputs:
+  tier2: {path: outputs/tier2/report.json, make: tier2-report}
+  train_log: {path: outputs/grpo/qwen3/train_log.json, make: grpo}
+  # Optional: marks the chosen GRPO checkpoint once grpo-select has run.
+  selection: {path: outputs/grpo/qwen3/select/selection.json, make: grpo-select}
+  eval: {path: outputs/eval/report.json, make: eval-report}
+  tier4: {path: outputs/tier4/report.json, make: tier4-report}
+# Trailing-mean window over GRPO steps (one pass over train = 68 steps).
+grpo_window: 17
+# Checkpoint lines before grpo-select has run; matches save_steps in configs/grpo_qwen3.yaml.
+checkpoint_every: 68
+out_dir: outputs/figures
