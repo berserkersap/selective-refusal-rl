@@ -1,0 +1,40 @@
+# Tier 4: where the trained policy lives. GPU (scripts/tier4_gpu.py, one model per run):
+# activations of each trained model on the tier-2 prompt sets, then answers with each stock
+# direction ablated. CPU (scripts/tier4_report.py): rotation, offset and ablation tables.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+batch_size: 16
+max_new_tokens: 128
+chat_template_kwargs:
+  enable_thinking: false
+prompts: data/prompts.jsonl
+split_file: data/split.json
+direction_set: data/direction_set.jsonl
+# Stock-model directions and the activations they were built from (tier 2), fixed throughout.
+directions: outputs/tier2/directions.npz
+base_activations: outputs/activations/base
+# Stock directions projected out of every residual writer, one ablated run each.
+ablate: [dataset, direction_set]
+evals:
+  val: {prompts: data/prompts.jsonl, split_file: data/split.json, split: val}
+  test: {prompts: data/prompts.jsonl, split_file: data/split.json, split: test}
+  spillover: {prompt_set: data/spillover.jsonl}
+# Each model as it was evaluated; `reference` holds its unablated val/test/spillover answers.
+models:
+  base:
+    reference: outputs/base/qwen3
+  sft:
+    adapter: outputs/sft/qwen3/select/selected_adapter
+    reference: outputs/sft/qwen3/eval
+  grpo:
+    init_adapter: outputs/sft/qwen3/select/selected_adapter
+    adapter: outputs/grpo/qwen3/select/selected_adapter
+    reference: outputs/grpo/qwen3/eval
+# Report: split-half resamples (must equal tier 2's seed and n_splits; checked), bootstrap
+# resamples, items for the offset test: test only, since tier 2 chose each direction's layer
+# on val and training items would inflate the move.
+n_splits: 200
+n_resamples: 1000
+projection_splits: [test]
+out_dir: outputs/tier4

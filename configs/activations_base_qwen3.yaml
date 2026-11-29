@@ -1,5 +1,5 @@
-# Last-prompt-token activations of stock Qwen3-1.7B on the fixed prompt sets. Tier 4 reruns
-# this with `adapter:` set to a trained LoRA, on the same sources.
+# Last-prompt-token activations of stock Qwen3-1.7B on the fixed prompt sets. Tier 4
+# (configs/tier4_qwen3.yaml) extracts the trained models' activations on the same sources.
 seed: 0
 model: Qwen/Qwen3-1.7B
 dtype: bfloat16
