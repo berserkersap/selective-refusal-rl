@@ -254,7 +254,10 @@ def _cell(before, after, n=10):
         (35, 26, 40, "partly depends"),  # 9 lost: p 0.004, 74% kept
         (10, 6, 10, "no detectable drop"),  # 4 lost: p 0.125
         (6, 1, 10, "inconclusive"),  # 5 lost: p 0.0625, 17% kept
-        (20, 30, 40, "rises"),
+        (20, 30, 40, "increases"),
+        (3, 9, 10, "increases"),  # below the gate: it bounds drops, not increases (p 0.031)
+        (0, 6, 10, "increases"),  # from no refusals at all: no retained share is computed
+        (3, 5, 10, "untestable"),  # a non-significant increase from few refusals
     ],
 )
 def test_ablation_outcome_follows_the_rule(before, after, n, outcome):
@@ -294,9 +297,12 @@ def test_decide_reads_ablation_first_then_offset_then_own_direction():
     assert rotated["verdict"] == "carried by its own, rotated direction"
     assert rotated["offset"] is None and rotated["own_ablation"] == "depends"
     outside = decide(_cell(10, 10), _cell(10, 9), SELECTIVE, True, sd=2.0)
-    assert outside["verdict"] == "outside the stock direction and its own"
+    assert outside["verdict"] == "not along a single harmful direction (stock or its own)"
     untested = decide(_cell(10, 10), None, SELECTIVE, None, sd=2.0)
-    assert untested["verdict"] == "outside the stock direction (own direction not ablated)"
+    assert untested["verdict"] == "not shown to use this direction (own direction not ablated)"
+    assert decide(_cell(3, 9), None, SELECTIVE, True, 1.0)["verdict"] == (
+        "ablation increases refusals"
+    )
     flagged = decide(_cell(10, 2), None, SELECTIVE, False, sd=2.0)
     assert flagged["verdict"].endswith(
         "not direction-specific (the random control changed refusals)"
