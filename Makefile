@@ -1,6 +1,6 @@
 .PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
 	tier2-gpu base-generate activations tier2-report sft-data sft eval-gpu eval-generate eval-judge \
-	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft
+	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -147,3 +147,7 @@ outputs/eval/.judged_%: configs/judge_%.yaml $(EVAL_COMPLETIONS) $(JUDGE_CODE)
 		$(EVAL_COMPLETIONS)
 	mkdir -p $(@D)
 	touch $@
+
+# CPU. Results tables from the judged answers -> outputs/eval/report.md.
+eval-report: outputs/eval/.judged_qwen3 outputs/eval/.judged_gemma3
+	uv run python scripts/eval_report.py configs/eval_report.yaml

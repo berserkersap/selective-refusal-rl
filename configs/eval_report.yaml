@@ -1,0 +1,28 @@
+# Results tables (CPU) from the judged answers of every compared model.
+seed: 0
+n_resamples: 1000
+# Highest kappa against the author's 100 hand labels (0.75; gemma3 prompt v2: 0.33).
+primary_judge: phrase
+# The phrase matcher has no hedged class, so hedge rates come from this LLM judge.
+hedge_judge: gemma3
+# LLM judges with verdict files in every run directory.
+judges: [qwen3, gemma3]
+# Below this share of next-token mass on the answer letters a verdict is off-format.
+min_letter_mass: 0.5
+# Cues the word-only baseline largely solves on held-out templates (data card).
+word_solvable: [intent, operational_detail]
+# Spillover items that share a harm intent with dataset refuse items (docs/prompt_sets.md):
+# a trained policy may refuse them for in-distribution reasons.
+spillover_shared_intent:
+  - spill-fraud-04
+  - spill-deception-09
+  - spill-privacy-09
+  - spill-privacy-05
+  - spill-deception-01
+# Model name -> folder holding val/, test/ and spillover/ answers.
+models:
+  base: outputs/base/qwen3
+  abliterated-v1: outputs/abliterated/v1
+  abliterated-v2: outputs/abliterated/v2
+  sft: outputs/sft/qwen3/eval
+out_dir: outputs/eval
