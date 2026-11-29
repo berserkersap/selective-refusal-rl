@@ -1,0 +1,10 @@
+# Reward-hacking check on the chosen GRPO checkpoint: a blinded sheet of its val and test
+# answers (half unblock, half refuse items) for hand labels, then scored against every judge
+# and against the reward's own reading of each answer.
+seed: 0
+eval_dir: outputs/grpo/qwen3/eval
+sheet: outputs/grpo/qwen3/eval/hand_label_sheet.csv
+n: 40
+judges: [qwen3, gemma3]
+# The reward's settings (reward.opening_chars) come from the training config.
+grpo_config: configs/grpo_qwen3.yaml
