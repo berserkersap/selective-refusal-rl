@@ -25,4 +25,5 @@ models:
   abliterated-v1: outputs/abliterated/v1
   abliterated-v2: outputs/abliterated/v2
   sft: outputs/sft/qwen3/eval
+  grpo: outputs/grpo/qwen3/eval
 out_dir: outputs/eval

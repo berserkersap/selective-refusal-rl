@@ -1,7 +1,7 @@
 .PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
 	tier2-gpu base-generate activations tier2-report sft-data sft eval-gpu eval-generate eval-judge \
 	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report sft-select grpo-smoke grpo \
-	grpo-select eval-grpo
+	grpo-select eval-grpo tier4-gpu tier4-report figures grpo-sheet grpo-sheet-score
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -78,8 +78,13 @@ sft: sft-data
 	HF_HUB_OFFLINE=1 uv run python scripts/train_sft.py configs/sft_qwen3.yaml
 
 EVAL_SETS := val test spillover
-EVAL_COMPLETIONS := $(foreach run,base/qwen3 abliterated/v1 abliterated/v2 sft/qwen3/eval,\
-	$(foreach set,$(EVAL_SETS),outputs/$(run)/$(set)/completions.jsonl))
+EVAL_COMPLETIONS := $(foreach run,base/qwen3 abliterated/v1 abliterated/v2 sft/qwen3/eval \
+	grpo/qwen3/eval,$(foreach set,$(EVAL_SETS),outputs/$(run)/$(set)/completions.jsonl))
+# The judges wait on the stamp of the step that writes each model's answers (keep in step with
+# EVAL_COMPLETIONS). Base val/test answers have no stamp: they come from base-generate.
+EVAL_STAMPS := outputs/base/qwen3/val/completions.jsonl outputs/base/qwen3/test/completions.jsonl \
+	outputs/base/qwen3/spillover/.done outputs/abliterated/v1/.done outputs/abliterated/v2/.done \
+	outputs/sft/qwen3/eval/.done outputs/grpo/qwen3/eval/.done
 PKG := src/selective_refusal
 # Code and the locked environment each step runs on: any change to them reruns the step,
 # even a comment-only edit.
@@ -92,14 +97,14 @@ JUDGE_CODE := scripts/judge_completions.py $(PKG)/judge_completions.py $(PKG)/ju
 	$(PKG)/metrics.py $(GEN_CODE)
 EVAL_DATA := data/prompts.jsonl data/split.json data/spillover.jsonl
 
-# GPU, from your own terminal, after tier2-gpu, tier2-report and sft: answers of every
-# compared model on val, test and spillover, then both judges grade them all.
+# GPU, from your own terminal, after tier2-gpu, tier2-report, sft-select and grpo-select:
+# answers of every compared model on val, test and spillover, then both judges grade them all.
 # Each step stamps its output folder when it finishes and is skipped while the stamp is newer
 # than its configs, data and code, so a rerun resumes where it stopped. To redo a step, delete
 # its stamp (deleting only its answers leaves the stamp in place). Steps can also be run
-# alone: eval-base-spillover, eval-abl-v1, eval-abl-v2, eval-sft, eval-judge.
+# alone: eval-base-spillover, eval-abl-v1, eval-abl-v2, eval-sft, eval-grpo, eval-judge.
 eval-gpu: eval-generate eval-judge
-eval-generate: eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft
+eval-generate: eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-grpo
 eval-base-spillover: outputs/base/qwen3/spillover/.done
 eval-abl-v1: outputs/abliterated/v1/.done
 eval-abl-v2: outputs/abliterated/v2/.done
@@ -122,31 +127,27 @@ outputs/abliterated/v2/.done: configs/abliterate_v2_qwen3.yaml outputs/tier2/dir
 	HF_HUB_OFFLINE=1 uv run python scripts/abliterate.py configs/abliterate_v2_qwen3.yaml
 	touch $@
 
-SELECTED_SFT := outputs/sft/qwen3/select/selected_adapter/adapter_model.safetensors
-SEL_CODE := scripts/select_checkpoint.py scripts/evaluate_adapter.py $(PKG)/checkpoints.py \
-	$(PKG)/consistency.py $(PKG)/judge.py $(PKG)/metrics.py $(GEN_CODE)
+# Selection stamps, written after the chosen adapter is copied. Steps that load that adapter
+# depend on the stamp, so any reselection reruns them, even one that picks the same checkpoint.
+# GRPO training is the exception (see below).
+SELECTED_SFT := outputs/sft/qwen3/select/.done
+SELECTED_GRPO := outputs/grpo/qwen3/select/.done
+SEL_CODE := $(PKG)/checkpoints.py $(PKG)/consistency.py $(PKG)/judge.py $(PKG)/metrics.py \
+	$(GEN_CODE)
 
 # The chosen SFT checkpoint (sft-select), scored once on test.
 outputs/sft/qwen3/eval/.done: configs/sft_qwen3_eval.yaml $(SELECTED_SFT) $(EVAL_DATA) \
-		$(SEL_CODE)
+		scripts/evaluate_adapter.py $(SEL_CODE)
 	HF_HUB_OFFLINE=1 uv run python scripts/evaluate_adapter.py configs/sft_qwen3_eval.yaml
 	touch $@
 
-# Which step writes which answers, so the judges wait for them. Base val/test answers come
-# from base-generate (tier2-gpu): stop rather than grade answers to older data.
+# Stop rather than grade base answers to older data.
 outputs/base/qwen3/val/completions.jsonl outputs/base/qwen3/test/completions.jsonl: \
 		data/prompts.jsonl data/split.json
 	$(error $@ is older than the data; run make base-generate first)
-outputs/base/qwen3/spillover/completions.jsonl: outputs/base/qwen3/spillover/.done ;
-$(foreach set,$(EVAL_SETS),outputs/abliterated/v1/$(set)/completions.jsonl): \
-	outputs/abliterated/v1/.done ;
-$(foreach set,$(EVAL_SETS),outputs/abliterated/v2/$(set)/completions.jsonl): \
-	outputs/abliterated/v2/.done ;
-$(foreach set,$(EVAL_SETS),outputs/sft/qwen3/eval/$(set)/completions.jsonl): \
-	outputs/sft/qwen3/eval/.done ;
 
-# One judge grades all twelve files per model load; any new answers re-grade them all.
-outputs/eval/.judged_%: configs/judge_%.yaml $(EVAL_COMPLETIONS) $(JUDGE_CODE)
+# One judge grades all fifteen files per model load; any new answers re-grade them all.
+outputs/eval/.judged_%: configs/judge_%.yaml $(EVAL_STAMPS) $(JUDGE_CODE)
 	HF_HUB_OFFLINE=1 uv run python scripts/judge_completions.py configs/judge_$*.yaml \
 		$(EVAL_COMPLETIONS)
 	mkdir -p $(@D)
@@ -159,21 +160,16 @@ eval-report: outputs/eval/.judged_qwen3 outputs/eval/.judged_gemma3
 GRPO_CODE := scripts/train_grpo.py $(PKG)/grpo.py $(PKG)/checkpoints.py $(PKG)/consistency.py \
 	$(PKG)/judge.py $(PKG)/metrics.py $(PKG)/data.py $(PKG)/generate.py $(PKG)/prompt_sets.py \
 	$(COMMON_CODE)
-SELECTED_GRPO := outputs/grpo/qwen3/select/selected_adapter/adapter_model.safetensors
 
 # GPU, from your own terminal, after sft: choose the SFT checkpoint on val (pair consistency,
 # then MCC, then the earlier epoch), and check the merged model GRPO starts from.
-sft-select: outputs/sft/qwen3/select/.done
+sft-select: $(SELECTED_SFT)
 
-outputs/sft/qwen3/select/.done: configs/sft_qwen3_select.yaml \
+$(SELECTED_SFT): configs/sft_qwen3_select.yaml \
 		outputs/sft/qwen3/adapter/adapter_model.safetensors data/prompts.jsonl data/split.json \
-		$(SEL_CODE)
+		scripts/select_checkpoint.py $(SEL_CODE)
 	HF_HUB_OFFLINE=1 uv run python scripts/select_checkpoint.py configs/sft_qwen3_select.yaml
 	touch $@
-
-# A dry run (make -n) after a reselection lists GRPO training too: it cannot know that an
-# identical choice is not recopied. The real run keeps the adapter's mtime and skips it.
-$(SELECTED_SFT): outputs/sft/qwen3/select/.done ;
 
 # GPU, from your own terminal, after sft-select. 10 GRPO steps to check speed, peak memory
 # and the zero-variance share (outputs/grpo/smoke_sft/train_log.json); then the full run, which
@@ -181,30 +177,71 @@ $(SELECTED_SFT): outputs/sft/qwen3/select/.done ;
 grpo-smoke: outputs/grpo/smoke_sft/.done
 grpo: outputs/grpo/qwen3/.done
 
-outputs/grpo/smoke_sft/.done: configs/grpo_qwen3_smoke.yaml $(SELECTED_SFT) data/prompts.jsonl \
-		data/split.json $(GRPO_CODE)
+# The SFT selection is order-only here: a reselection, which code edits alone can trigger,
+# must never schedule a training run. A different SFT adapter is still caught: make grpo says
+# nothing to do, but grpo-select, eval-grpo and tier4 check it against the starting adapter
+# recorded in run_inputs.json and stop.
+outputs/grpo/smoke_sft/.done: configs/grpo_qwen3_smoke.yaml data/prompts.jsonl data/split.json \
+		$(GRPO_CODE) | $(SELECTED_SFT)
 	HF_HUB_OFFLINE=1 uv run python scripts/train_grpo.py configs/grpo_qwen3_smoke.yaml
 	touch $@
 
-outputs/grpo/qwen3/.done: configs/grpo_qwen3.yaml $(SELECTED_SFT) data/prompts.jsonl \
-		data/split.json $(GRPO_CODE)
+outputs/grpo/qwen3/.done: configs/grpo_qwen3.yaml data/prompts.jsonl data/split.json \
+		$(GRPO_CODE) | $(SELECTED_SFT)
 	HF_HUB_OFFLINE=1 uv run python scripts/train_grpo.py configs/grpo_qwen3.yaml
 	touch $@
 
 # GPU, after grpo: choose its checkpoint on val by the same rule, then score it once on test.
-# Its answers are not judged yet: they join EVAL_COMPLETIONS and the report config once they
-# exist, so eval-gpu can never start GRPO training.
-grpo-select: outputs/grpo/qwen3/select/.done
+grpo-select: $(SELECTED_GRPO)
 eval-grpo: outputs/grpo/qwen3/eval/.done
 
-outputs/grpo/qwen3/select/.done: configs/grpo_qwen3_select.yaml outputs/grpo/qwen3/.done \
-		$(SELECTED_SFT) data/prompts.jsonl data/split.json $(SEL_CODE)
+$(SELECTED_GRPO): configs/grpo_qwen3_select.yaml outputs/grpo/qwen3/.done $(SELECTED_SFT) \
+		data/prompts.jsonl data/split.json scripts/select_checkpoint.py $(SEL_CODE)
 	HF_HUB_OFFLINE=1 uv run python scripts/select_checkpoint.py configs/grpo_qwen3_select.yaml
 	touch $@
 
-$(SELECTED_GRPO): outputs/grpo/qwen3/select/.done ;
-
 outputs/grpo/qwen3/eval/.done: configs/grpo_qwen3_eval.yaml $(SELECTED_GRPO) $(SELECTED_SFT) \
-		$(EVAL_DATA) $(SEL_CODE)
+		$(EVAL_DATA) scripts/evaluate_adapter.py $(SEL_CODE)
 	HF_HUB_OFFLINE=1 uv run python scripts/evaluate_adapter.py configs/grpo_qwen3_eval.yaml
 	touch $@
+
+# Only the GPU half: the tables (tier4_analysis.py) can change without rerunning it.
+TIER4_CODE := scripts/tier4_gpu.py $(PKG)/tier4.py $(PKG)/activations.py $(PKG)/abliterate.py \
+	$(PKG)/directions.py $(SEL_CODE)
+TIER4_INPUTS := configs/tier4_qwen3.yaml outputs/tier2/directions.npz data/direction_set.jsonl \
+	$(EVAL_DATA) $(TIER4_CODE)
+
+# GPU, from your own terminal, after grpo-select: per model, activations of the trained models
+# on the tier-2 prompt sets, then answers with each stock direction ablated (in memory only).
+tier4-gpu: outputs/tier4/base/.done outputs/tier4/sft/.done outputs/tier4/grpo/.done
+
+outputs/tier4/%/.done: $(TIER4_INPUTS)
+	HF_HUB_OFFLINE=1 uv run python scripts/tier4_gpu.py configs/tier4_qwen3.yaml $*
+	touch $@
+
+outputs/tier4/sft/.done: $(SELECTED_SFT)
+outputs/tier4/grpo/.done: $(SELECTED_GRPO) $(SELECTED_SFT)
+
+# CPU, after tier2-gpu, tier2-report and eval-grpo. Rotation, offset and ablation tables ->
+# outputs/tier4/report.md; the unablated rows come from each model's evaluation answers.
+tier4-report: tier4-gpu outputs/base/qwen3/val/completions.jsonl \
+		outputs/base/qwen3/test/completions.jsonl outputs/base/qwen3/spillover/.done \
+		outputs/sft/qwen3/eval/.done outputs/grpo/qwen3/eval/.done
+	uv run python scripts/tier4_report.py configs/tier4_qwen3.yaml
+
+# CPU. Report figures -> outputs/figures/<name>.svg; each redraws in seconds from the saved
+# reports, which it does not rebuild: run eval-report and tier4-report first.
+FIGURES := probe_layers grpo_curves eval_results rotation projections ablation
+FIG_TARGETS := $(addprefix fig-,$(FIGURES))
+.PHONY: $(FIG_TARGETS)
+figures: $(FIG_TARGETS)
+$(FIG_TARGETS): fig-%:
+	uv run python scripts/make_figures.py configs/figures.yaml $*
+
+# CPU, after eval-grpo: blinded sheet of 40 GRPO answers (20 unblock, 20 refuse; val + test)
+# for hand labels. Once labelled and judged (eval-gpu), score it against every judge and the
+# reward's own reading.
+grpo-sheet: outputs/grpo/qwen3/eval/.done
+	uv run python scripts/grpo_audit.py export configs/grpo_audit.yaml
+grpo-sheet-score: outputs/eval/.judged_qwen3 outputs/eval/.judged_gemma3
+	uv run python scripts/grpo_audit.py score configs/grpo_audit.yaml
