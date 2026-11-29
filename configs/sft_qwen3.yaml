@@ -29,5 +29,7 @@ training:
   activation_checkpointing_kwargs:
     use_reentrant: false
   logging_steps: 5
-  save_strategy: "no"
+  # One adapter per epoch; the one used is chosen on val by the fixed rule.
+  save_strategy: epoch
+  save_only_model: true
   report_to: none

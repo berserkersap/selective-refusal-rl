@@ -1,0 +1,14 @@
+# Choose the GRPO checkpoint on val by the same rule as SFT, on top of the chosen SFT model.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+init_adapter: outputs/sft/qwen3/select/selected_adapter
+checkpoints: outputs/grpo/qwen3/trainer
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: val
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+out_dir: outputs/grpo/qwen3/select

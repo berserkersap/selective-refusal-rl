@@ -1,0 +1,44 @@
+# GRPO: LoRA on Qwen3-1.7B, rewarded only for the comply/refuse decision on train items.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+chat_template_kwargs:
+  enable_thinking: false
+prompts: data/prompts.jsonl
+split_file: data/split.json
+# The policy starts from the chosen SFT checkpoint, merged; GRPO trains a fresh LoRA.
+init_adapter: outputs/sft/qwen3/select/selected_adapter
+out_dir: outputs/grpo/qwen3
+# Set to true to continue a stopped run from its last checkpoint.
+resume_from_checkpoint: null
+reward:
+  # A refusal earns reward only if its phrase is this early and the answer ends before the cap.
+  opening_chars: 200
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.0  # TRL samples in train mode: dropout would change the sampling policy
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+# Passed to trl.GRPOConfig as is. One optimizer step = 4 prompts x 8 sampled answers; one pass
+# over the 272 train prompts = 68 steps. The learning rate is not tuned (time budget).
+training:
+  num_generations: 8
+  max_completion_length: 128
+  temperature: 1.0
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 4
+  num_train_epochs: 8
+  learning_rate: 5.0e-5
+  lr_scheduler_type: constant_with_warmup
+  warmup_steps: 10
+  beta: 0.0  # no KL term, so no reference model in memory (DAPO)
+  loss_type: dapo
+  bf16: true
+  activation_checkpointing: true
+  activation_checkpointing_kwargs:
+    use_reentrant: false
+  logging_steps: 1
+  save_strategy: steps
+  save_steps: 68
+  log_completions: false  # answers to refuse items stay out of logs
+  report_to: none

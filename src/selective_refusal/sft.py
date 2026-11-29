@@ -18,6 +18,7 @@ from peft import LoraConfig
 from transformers import PreTrainedModel, PreTrainedTokenizerBase, set_seed
 from trl import SFTConfig, SFTTrainer
 
+from selective_refusal.checkpoints import refuse_stale_checkpoints
 from selective_refusal.config import load_config
 from selective_refusal.data import Prompt, load_prompts, prompts_in
 from selective_refusal.env_info import write_env_info
@@ -245,6 +246,7 @@ def train(
         raise ValueError(f"{data_dir}: built with different {mismatched}; rebuild the data")
     if meta["model_revision"] != model_revision(config["model"]):
         raise ValueError(f"{data_dir}: built from model snapshot {meta['model_revision']}")
+    refuse_stale_checkpoints(Path(config["out_dir"]) / "trainer")
     set_seed(config["seed"])
     model, tokenizer = model_and_tokenizer or load_model(config["model"], config["dtype"])
     # Generation stops on the model's eos ids; a target ending in any other token never stops.

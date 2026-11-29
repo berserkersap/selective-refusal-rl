@@ -1,0 +1,16 @@
+# Choose the SFT checkpoint on val: max pair consistency, then MCC, then the earlier epoch
+# (phrase matcher as judge). Rule fixed before any trained checkpoint was scored on val.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+checkpoints: outputs/sft/qwen3/trainer
+prompts: data/prompts.jsonl
+split_file: data/split.json
+split: val
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+# Also answer val with the chosen adapter merged (GRPO starts from that) and compare.
+merge_check: true
+out_dir: outputs/sft/qwen3/select

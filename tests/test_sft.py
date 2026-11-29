@@ -265,3 +265,13 @@ def test_two_training_steps_save_a_loadable_adapter(config, tiny_lm, tmp_path):
     assert lora_b and any(p.abs().sum() > 0 for p in lora_b)
     log = json.loads((adapter.parent / "train_log.json").read_text())
     assert any("loss" in entry for entry in log["log_history"])
+
+
+def test_training_refuses_an_earlier_runs_checkpoints(config, tiny_lm, tmp_path):
+    model, tokenizer = tiny_lm
+    build_data(config)
+    (Path(config["out_dir"]) / "trainer" / "checkpoint-34").mkdir(parents=True)
+    config_path = tmp_path / "sft.yaml"
+    config_path.write_text("seed: 0\n")
+    with pytest.raises(ValueError, match="earlier run"):
+        train(config, config_path, (copy.deepcopy(model), tokenizer))

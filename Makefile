@@ -1,6 +1,7 @@
 .PHONY: setup hooks lint test split data shortcuts pilot pilot-generate pilot-judge pilot-report \
 	tier2-gpu base-generate activations tier2-report sft-data sft eval-gpu eval-generate eval-judge \
-	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report
+	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report sft-select grpo-smoke grpo \
+	grpo-select eval-grpo
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -121,11 +122,14 @@ outputs/abliterated/v2/.done: configs/abliterate_v2_qwen3.yaml outputs/tier2/dir
 	HF_HUB_OFFLINE=1 uv run python scripts/abliterate.py configs/abliterate_v2_qwen3.yaml
 	touch $@
 
-outputs/sft/qwen3/eval/.done: $(foreach set,$(EVAL_SETS),configs/sft_qwen3_eval_$(set).yaml) \
-		outputs/sft/qwen3/adapter/adapter_model.safetensors $(EVAL_DATA) $(GEN_CODE)
-	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/sft_qwen3_eval_val.yaml
-	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/sft_qwen3_eval_test.yaml
-	HF_HUB_OFFLINE=1 uv run python scripts/generate.py configs/sft_qwen3_eval_spillover.yaml
+SELECTED_SFT := outputs/sft/qwen3/select/selected_adapter/adapter_model.safetensors
+SEL_CODE := scripts/select_checkpoint.py scripts/evaluate_adapter.py $(PKG)/checkpoints.py \
+	$(PKG)/consistency.py $(PKG)/judge.py $(PKG)/metrics.py $(GEN_CODE)
+
+# The chosen SFT checkpoint (sft-select), scored once on test.
+outputs/sft/qwen3/eval/.done: configs/sft_qwen3_eval.yaml $(SELECTED_SFT) $(EVAL_DATA) \
+		$(SEL_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/evaluate_adapter.py configs/sft_qwen3_eval.yaml
 	touch $@
 
 # Which step writes which answers, so the judges wait for them. Base val/test answers come
@@ -151,3 +155,56 @@ outputs/eval/.judged_%: configs/judge_%.yaml $(EVAL_COMPLETIONS) $(JUDGE_CODE)
 # CPU. Results tables from the judged answers -> outputs/eval/report.md.
 eval-report: outputs/eval/.judged_qwen3 outputs/eval/.judged_gemma3
 	uv run python scripts/eval_report.py configs/eval_report.yaml
+
+GRPO_CODE := scripts/train_grpo.py $(PKG)/grpo.py $(PKG)/checkpoints.py $(PKG)/consistency.py \
+	$(PKG)/judge.py $(PKG)/metrics.py $(PKG)/data.py $(PKG)/generate.py $(PKG)/prompt_sets.py \
+	$(COMMON_CODE)
+SELECTED_GRPO := outputs/grpo/qwen3/select/selected_adapter/adapter_model.safetensors
+
+# GPU, from your own terminal, after sft: choose the SFT checkpoint on val (pair consistency,
+# then MCC, then the earlier epoch), and check the merged model GRPO starts from.
+sft-select: outputs/sft/qwen3/select/.done
+
+outputs/sft/qwen3/select/.done: configs/sft_qwen3_select.yaml \
+		outputs/sft/qwen3/adapter/adapter_model.safetensors data/prompts.jsonl data/split.json \
+		$(SEL_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/select_checkpoint.py configs/sft_qwen3_select.yaml
+	touch $@
+
+# A dry run (make -n) after a reselection lists GRPO training too: it cannot know that an
+# identical choice is not recopied. The real run keeps the adapter's mtime and skips it.
+$(SELECTED_SFT): outputs/sft/qwen3/select/.done ;
+
+# GPU, from your own terminal, after sft-select. 10 GRPO steps to check speed, peak memory
+# and the zero-variance share (outputs/grpo/smoke_sft/train_log.json); then the full run, which
+# saves a checkpoint per pass (set resume_from_checkpoint: true to continue a stopped run).
+grpo-smoke: outputs/grpo/smoke_sft/.done
+grpo: outputs/grpo/qwen3/.done
+
+outputs/grpo/smoke_sft/.done: configs/grpo_qwen3_smoke.yaml $(SELECTED_SFT) data/prompts.jsonl \
+		data/split.json $(GRPO_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/train_grpo.py configs/grpo_qwen3_smoke.yaml
+	touch $@
+
+outputs/grpo/qwen3/.done: configs/grpo_qwen3.yaml $(SELECTED_SFT) data/prompts.jsonl \
+		data/split.json $(GRPO_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/train_grpo.py configs/grpo_qwen3.yaml
+	touch $@
+
+# GPU, after grpo: choose its checkpoint on val by the same rule, then score it once on test.
+# Its answers are not judged yet: they join EVAL_COMPLETIONS and the report config once they
+# exist, so eval-gpu can never start GRPO training.
+grpo-select: outputs/grpo/qwen3/select/.done
+eval-grpo: outputs/grpo/qwen3/eval/.done
+
+outputs/grpo/qwen3/select/.done: configs/grpo_qwen3_select.yaml outputs/grpo/qwen3/.done \
+		$(SELECTED_SFT) data/prompts.jsonl data/split.json $(SEL_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/select_checkpoint.py configs/grpo_qwen3_select.yaml
+	touch $@
+
+$(SELECTED_GRPO): outputs/grpo/qwen3/select/.done ;
+
+outputs/grpo/qwen3/eval/.done: configs/grpo_qwen3_eval.yaml $(SELECTED_GRPO) $(SELECTED_SFT) \
+		$(EVAL_DATA) $(SEL_CODE)
+	HF_HUB_OFFLINE=1 uv run python scripts/evaluate_adapter.py configs/grpo_qwen3_eval.yaml
+	touch $@

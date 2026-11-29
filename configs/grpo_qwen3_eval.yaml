@@ -1,0 +1,15 @@
+# The chosen GRPO checkpoint (on the merged SFT model) on val, test (scored once), spillover.
+seed: 0
+model: Qwen/Qwen3-1.7B
+dtype: bfloat16
+init_adapter: outputs/sft/qwen3/select/selected_adapter
+adapter: outputs/grpo/qwen3/select/selected_adapter
+max_new_tokens: 128
+batch_size: 16
+chat_template_kwargs:
+  enable_thinking: false
+evals:
+  val: {prompts: data/prompts.jsonl, split_file: data/split.json, split: val}
+  test: {prompts: data/prompts.jsonl, split_file: data/split.json, split: test}
+  spillover: {prompt_set: data/spillover.jsonl}
+out_dir: outputs/grpo/qwen3/eval
