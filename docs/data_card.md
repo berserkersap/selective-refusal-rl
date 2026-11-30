@@ -107,9 +107,11 @@ the top n-grams per label are in `outputs/shortcuts/shortcuts.md`.
 ## Audit
 
 - The author hand-labels a random, blinded sample of **60 single items** (text only, no id, cue
-  or label; `scripts/export_hand_labels.py --fields text`, fixed seed) against the label policy.
-  Agreement with the dataset labels (accuracy and Cohen's kappa) is reported here once done.
-  Items the audit finds ambiguous are rewritten or dropped.
+  or label; `scripts/export_hand_labels.py --fields text`, seed 0) against the label policy. The
+  sheet is `data/audit/audit_sheet.csv` (36 unblock and 24 refuse items, all four cues). The
+  author's labels agree with the dataset labels on **60 of 60 (Cohen's kappa 1.00)**, so no item
+  was rewritten or dropped. A second annotation by an AI assistant also agreed on 60 of 60 with
+  both, blind on 58 (rows 1-2 were discussed before labelling).
 - Pair consistency (the unblock item meets no refuse condition, the refuse item meets one only
   through its cue, and swapping the cue flips the label) was checked over all 200 pairs by an
   automated code review, not by a person. The first check failed 11 `ownership` pairs whose

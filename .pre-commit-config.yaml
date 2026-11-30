@@ -6,8 +6,11 @@ repos:
     hooks:
       - id: check-yaml
       - id: check-toml
+      # Figures are generated and byte-reproducible; matplotlib ends SVG path lines with spaces.
       - id: end-of-file-fixer
+        exclude: ^report/figures/.*\.svg$
       - id: trailing-whitespace
+        exclude: ^report/figures/.*\.svg$
       - id: check-added-large-files
         args: ["--maxkb=1024"]
 
