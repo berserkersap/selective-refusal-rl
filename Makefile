@@ -243,7 +243,7 @@ tier4-report: tier4-gpu $(TIER4_CONTROLS) outputs/base/qwen3/val/completions.jso
 	uv run python scripts/tier4_report.py configs/tier4_qwen3.yaml \
 		--controls configs/tier4_controls_qwen3.yaml
 
-# CPU. Report figures -> outputs/figures/<name>.svg; each redraws in seconds from the saved
+# CPU. Report figures -> report/figures/<name>.svg; each redraws in seconds from the saved
 # reports, which it does not rebuild: run eval-report and tier4-report first.
 FIGURES := probe_layers grpo_curves eval_results rotation projections ablation
 FIG_TARGETS := $(addprefix fig-,$(FIGURES))

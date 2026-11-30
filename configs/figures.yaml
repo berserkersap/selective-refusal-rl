@@ -13,4 +13,4 @@ inputs:
 grpo_window: 17
 # Checkpoint lines before grpo-select has run; matches save_steps in configs/grpo_qwen3.yaml.
 checkpoint_every: 68
-out_dir: outputs/figures
+out_dir: report/figures
