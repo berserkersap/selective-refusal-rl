@@ -104,9 +104,14 @@ figcaption {
   margin-top: 0.25rem;
 }
 
-/* Appendix A starts a new page. */
+/* Appendix A starts a new page; text in both appendices is 9pt (tables and captions keep
+   their own sizes). */
 h2[id^="appendix-a"] {
   break-before: page;
+}
+
+h2[id^="appendix-a"] ~ :is(p, ul, ol) {
+  font-size: 9pt;
 }
 
 @media screen {
