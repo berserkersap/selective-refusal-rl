@@ -52,7 +52,8 @@ TOLERANCE = 1e-9  # float rounding allowed between an estimate and its interval
 STYLE = {
     "svg.hashsalt": "selective-refusal",  # fixed clip-path ids: same data, same bytes
     "svg.fonttype": "none",  # text stays text: small, searchable files; the viewer's font draws it
-    "font.family": "DejaVu Sans",
+    # Fallbacks for viewers without DejaVu Sans (e.g. Windows), since SVG text stays text.
+    "font.family": ["DejaVu Sans", "Arial", "sans-serif"],
     "font.size": 8,
     "text.color": INK,
     "axes.titlesize": 8.5,

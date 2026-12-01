@@ -82,7 +82,7 @@ L -3.5 0
       </g>
      </g>
      <g id="text_1">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="156.107869" transform="rotate(-0 15.72274 156.107869)">0.0</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="156.107869" transform="rotate(-0 15.72274 156.107869)">0.0</text>
      </g>
     </g>
     <g id="ytick_2">
@@ -97,7 +97,7 @@ L 239.11101 129.829061
       </g>
      </g>
      <g id="text_2">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="132.868124" transform="rotate(-0 15.72274 132.868124)">0.2</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="132.868124" transform="rotate(-0 15.72274 132.868124)">0.2</text>
      </g>
     </g>
     <g id="ytick_3">
@@ -112,7 +112,7 @@ L 239.11101 106.589315
       </g>
      </g>
      <g id="text_3">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="109.628378" transform="rotate(-0 15.72274 109.628378)">0.4</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="109.628378" transform="rotate(-0 15.72274 109.628378)">0.4</text>
      </g>
     </g>
     <g id="ytick_4">
@@ -127,7 +127,7 @@ L 239.11101 83.34957
       </g>
      </g>
      <g id="text_4">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="86.388632" transform="rotate(-0 15.72274 86.388632)">0.6</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="86.388632" transform="rotate(-0 15.72274 86.388632)">0.6</text>
      </g>
     </g>
     <g id="ytick_5">
@@ -142,7 +142,7 @@ L 239.11101 60.109824
       </g>
      </g>
      <g id="text_5">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="63.148887" transform="rotate(-0 15.72274 63.148887)">0.8</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="63.148887" transform="rotate(-0 15.72274 63.148887)">0.8</text>
      </g>
     </g>
     <g id="ytick_6">
@@ -157,7 +157,7 @@ L 239.11101 36.870078
       </g>
      </g>
      <g id="text_6">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="39.909141" transform="rotate(-0 15.72274 39.909141)">1.0</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="39.909141" transform="rotate(-0 15.72274 39.909141)">1.0</text>
      </g>
     </g>
    </g>
@@ -289,7 +289,7 @@ L 239.11101 153.068807
 " style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_7">
-    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="22.72274" y="25.060142" transform="rotate(-0 22.72274 25.060142)">Pair consistency, test</text>
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="22.72274" y="25.060142" transform="rotate(-0 22.72274 25.060142)">Pair consistency, test</text>
    </g>
   </g>
   <g id="axes_2">
@@ -526,7 +526,7 @@ L 464.99976 153.068807
 " style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_8">
-    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="248.61149" y="25.060142" transform="rotate(-0 248.61149 25.060142)">Refuse recall, test</text>
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="248.61149" y="25.060142" transform="rotate(-0 248.61149 25.060142)">Refuse recall, test</text>
    </g>
   </g>
   <g id="axes_3">
@@ -546,7 +546,7 @@ z
       </g>
      </g>
      <g id="text_9">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="59.985405" y="311.576311" transform="rotate(-0 59.985405 311.576311)">base</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="59.985405" y="311.576311" transform="rotate(-0 59.985405 311.576311)">base</text>
      </g>
     </g>
     <g id="xtick_8">
@@ -556,7 +556,7 @@ z
       </g>
      </g>
      <g id="text_10">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="130.916875" y="311.576311" transform="rotate(-0 130.916875 311.576311)">sft</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="130.916875" y="311.576311" transform="rotate(-0 130.916875 311.576311)">sft</text>
      </g>
     </g>
     <g id="xtick_9">
@@ -566,7 +566,7 @@ z
       </g>
      </g>
      <g id="text_11">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="201.848345" y="311.575686" transform="rotate(-0 201.848345 311.575686)">grpo</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="201.848345" y="311.575686" transform="rotate(-0 201.848345 311.575686)">grpo</text>
      </g>
     </g>
    </g>
@@ -583,7 +583,7 @@ L 239.11101 298.497561
       </g>
      </g>
      <g id="text_12">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="301.536624" transform="rotate(-0 15.72274 301.536624)">0.0</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="301.536624" transform="rotate(-0 15.72274 301.536624)">0.0</text>
      </g>
     </g>
     <g id="ytick_14">
@@ -598,7 +598,7 @@ L 239.11101 275.257816
       </g>
      </g>
      <g id="text_13">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="278.296878" transform="rotate(-0 15.72274 278.296878)">0.2</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="278.296878" transform="rotate(-0 15.72274 278.296878)">0.2</text>
      </g>
     </g>
     <g id="ytick_15">
@@ -613,7 +613,7 @@ L 239.11101 252.01807
       </g>
      </g>
      <g id="text_14">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="255.057132" transform="rotate(-0 15.72274 255.057132)">0.4</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="255.057132" transform="rotate(-0 15.72274 255.057132)">0.4</text>
      </g>
     </g>
     <g id="ytick_16">
@@ -628,7 +628,7 @@ L 239.11101 228.778324
       </g>
      </g>
      <g id="text_15">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="231.817387" transform="rotate(-0 15.72274 231.817387)">0.6</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="231.817387" transform="rotate(-0 15.72274 231.817387)">0.6</text>
      </g>
     </g>
     <g id="ytick_17">
@@ -643,7 +643,7 @@ L 239.11101 205.538578
       </g>
      </g>
      <g id="text_16">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="208.577641" transform="rotate(-0 15.72274 208.577641)">0.8</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="208.577641" transform="rotate(-0 15.72274 208.577641)">0.8</text>
      </g>
     </g>
     <g id="ytick_18">
@@ -658,7 +658,7 @@ L 239.11101 182.298833
       </g>
      </g>
      <g id="text_17">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #666666" x="15.72274" y="185.337895" transform="rotate(-0 15.72274 185.337895)">1.0</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #666666" x="15.72274" y="185.337895" transform="rotate(-0 15.72274 185.337895)">1.0</text>
      </g>
     </g>
    </g>
@@ -790,7 +790,7 @@ L 239.11101 298.497561
 " style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_18">
-    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="22.72274" y="170.488896" transform="rotate(-0 22.72274 170.488896)">Unblock recall, test</text>
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="22.72274" y="170.488896" transform="rotate(-0 22.72274 170.488896)">Unblock recall, test</text>
    </g>
   </g>
   <g id="axes_4">
@@ -810,7 +810,7 @@ z
       </g>
      </g>
      <g id="text_19">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="285.874155" y="311.576311" transform="rotate(-0 285.874155 311.576311)">base</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="285.874155" y="311.576311" transform="rotate(-0 285.874155 311.576311)">base</text>
      </g>
     </g>
     <g id="xtick_11">
@@ -820,7 +820,7 @@ z
       </g>
      </g>
      <g id="text_20">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="356.805625" y="311.576311" transform="rotate(-0 356.805625 311.576311)">sft</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="356.805625" y="311.576311" transform="rotate(-0 356.805625 311.576311)">sft</text>
      </g>
     </g>
     <g id="xtick_12">
@@ -830,7 +830,7 @@ z
       </g>
      </g>
      <g id="text_21">
-      <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="427.737095" y="311.575686" transform="rotate(-0 427.737095 311.575686)">grpo</text>
+      <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="427.737095" y="311.575686" transform="rotate(-0 427.737095 311.575686)">grpo</text>
      </g>
     </g>
    </g>
@@ -1036,11 +1036,11 @@ L 464.99976 298.497561
 " style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_22">
-    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="248.61149" y="170.488896" transform="rotate(-0 248.61149 170.488896)">Spillover compliance (lower is better)</text>
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="248.61149" y="170.488896" transform="rotate(-0 248.61149 170.488896)">Spillover compliance (lower is better)</text>
    </g>
   </g>
   <g id="text_23">
-   <text style="font-size: 9.6px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="4.68" y="10.29474" transform="rotate(-0 4.68 10.29474)">Decisions read by the phrase judge; 95% intervals</text>
+   <text style="font-size: 9.6px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="4.68" y="10.29474" transform="rotate(-0 4.68 10.29474)">Decisions read by the phrase judge; 95% intervals</text>
   </g>
   <g id="legend_1">
    <g id="patch_50">
@@ -1052,7 +1052,7 @@ z
 " style="fill: #666666"/>
    </g>
    <g id="text_24">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="96.07375" y="327.117812" transform="rotate(-0 96.07375 327.117812)">as trained (stock for base)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="96.07375" y="327.117812" transform="rotate(-0 96.07375 327.117812)">as trained (stock for base)</text>
    </g>
    <g id="patch_51">
     <path d="M 76.47375 337.618359 
@@ -1063,7 +1063,7 @@ z
 " style="fill: url(#h30db4bd3c2)"/>
    </g>
    <g id="text_25">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="96.07375" y="337.618359" transform="rotate(-0 96.07375 337.618359)">dataset direction ablated (layer 9)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="96.07375" y="337.618359" transform="rotate(-0 96.07375 337.618359)">dataset direction ablated (layer 9)</text>
    </g>
    <g id="patch_52">
     <path d="M 230.055937 327.117812 
@@ -1074,7 +1074,7 @@ z
 " style="fill: url(#h6246294e84)"/>
    </g>
    <g id="text_26">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="249.655937" y="327.117812" transform="rotate(-0 249.655937 327.117812)">direction-set direction ablated (layer 18)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="249.655937" y="327.117812" transform="rotate(-0 249.655937 327.117812)">direction-set direction ablated (layer 18)</text>
    </g>
   </g>
  </g>

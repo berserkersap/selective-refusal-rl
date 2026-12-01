@@ -1,0 +1,116 @@
+/* Print style for the report: pandoc renders report.md to one HTML file, printed to PDF from
+   the browser (A4, background graphics off). */
+@page {
+  size: A4;
+  margin: 16mm 17mm 18mm;
+}
+
+:root {
+  --ink: #191919;
+  --muted: #555;
+  --rule: #c9c9c9;
+}
+
+html {
+  font-size: 10pt;
+}
+
+body {
+  max-width: 176mm;
+  margin: 0 auto;
+  padding: 0;
+  color: var(--ink);
+  background: #fff;
+  font-family: "Source Serif 4", "Charter", "Georgia", serif;
+  line-height: 1.38;
+  hyphens: auto;
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0 0 0.4rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 1.1rem 0 0.35rem;
+  break-after: avoid;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 0.9rem 0 0.3rem;
+  break-after: avoid;
+}
+
+p,
+li {
+  margin: 0 0 0.45rem;
+  text-align: justify;
+}
+
+ul,
+ol {
+  padding-left: 1.2rem;
+  margin: 0 0 0.5rem;
+}
+
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 0.85em;
+}
+
+a {
+  color: inherit;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.3rem 0 0.8rem;
+  font-family: "DejaVu Sans", "Helvetica", sans-serif;
+  font-size: 7.6pt;
+  line-height: 1.25;
+  break-inside: avoid;
+}
+
+th,
+td {
+  padding: 0.15rem 0.35rem;
+  border-bottom: 0.5pt solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  border-bottom: 0.9pt solid var(--ink);
+}
+
+figure {
+  margin: 0.5rem 0 0.9rem;
+  break-inside: avoid;
+}
+
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figcaption {
+  font-size: 8.5pt;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+/* Appendix A starts a new page. */
+h2[id^="appendix-a"] {
+  break-before: page;
+}
+
+@media screen {
+  body {
+    padding: 12mm 16px;
+  }
+}

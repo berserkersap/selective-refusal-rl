@@ -2,7 +2,7 @@
 	tier2-gpu base-generate activations tier2-report sft-data sft eval-gpu eval-generate eval-judge \
 	eval-base-spillover eval-abl-v1 eval-abl-v2 eval-sft eval-report sft-select grpo-smoke grpo \
 	grpo-select eval-grpo tier4-gpu tier4-controls-gpu tier4-report figures grpo-sheet \
-	grpo-sheet-score
+	grpo-sheet-score report-html
 
 # Steps share GPU memory and outputs; never run them in parallel.
 .NOTPARALLEL:
@@ -259,3 +259,12 @@ grpo-sheet: outputs/grpo/qwen3/eval/.done
 	uv run python scripts/grpo_audit.py export configs/grpo_audit.yaml
 grpo-sheet-score: outputs/eval/.judged_qwen3 outputs/eval/.judged_gemma3
 	uv run python scripts/grpo_audit.py score configs/grpo_audit.yaml
+
+# CPU, needs pandoc. The report as one self-contained HTML file (figures and style embedded),
+# printed to PDF from a browser: A4 and margins come from the stylesheet; turn off headers,
+# footers and background graphics.
+report-html: outputs/report/report.html
+outputs/report/report.html: report/report.md report/print.css $(addprefix report/figures/,$(addsuffix .svg,$(FIGURES)))
+	mkdir -p $(@D)
+	pandoc $< --standalone --embed-resources --resource-path=report --css=print.css \
+		--metadata pagetitle="Selective security refusal after RL" --metadata lang=en --output=$@
