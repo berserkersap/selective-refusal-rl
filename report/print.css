@@ -2,7 +2,7 @@
    the browser (A4, background graphics off). */
 @page {
   size: A4;
-  margin: 16mm 17mm 18mm;
+  margin: 14mm;
 }
 
 :root {
@@ -12,11 +12,11 @@
 }
 
 html {
-  font-size: 10pt;
+  font-size: 9.5pt;
 }
 
 body {
-  max-width: 176mm;
+  max-width: 182mm; /* A4 width minus the 14 mm margins */
   margin: 0 auto;
   padding: 0;
   color: var(--ink);
